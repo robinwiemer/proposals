@@ -1,0 +1,571 @@
+{
+  "name": "Musikproduktion · Michael-Paul-Design",
+  "category": "Musikproduktion",
+  "description": "Studio-Design mit Originalfotos, gelben Titelbändern und dunklen Textflächen. Bearbeitbare Inhalte, Beispielpreise und Bedingungen aus der Referenz.",
+  "assets": {
+    "cover": "cover.jpeg",
+    "logo": "logo.png",
+    "session": "session.jpeg",
+    "mixing": "mixing.jpeg",
+    "portrait": "portrait.jpeg",
+    "piano": "piano.jpeg",
+    "console": "console.jpeg",
+    "recording": "recording.jpeg",
+    "studio": "studio.jpeg",
+    "about": "about.jpeg",
+    "equipment": "equipment.jpeg"
+  },
+  "content": {
+    "design": "studio",
+    "cover": {
+      "title": "{{angebot}}",
+      "subtitle": "Erstellt von Robin Wiemer für {{kunde}}",
+      "color": "#ffffff",
+      "asset_ref": "cover",
+      "logo_asset_ref": "logo"
+    },
+    "sections": [
+      {
+        "id": "studio-section-1",
+        "title": "Deine Musik",
+        "blocks": [
+          {
+            "id": "studio-block-1",
+            "type": "image",
+            "asset_ref": "session",
+            "caption": "",
+            "layout": "full-bleed"
+          },
+          {
+            "id": "studio-block-2",
+            "type": "text",
+            "html": "<h2>Du hast viel HERZ in deine Songs gesteckt</h2>",
+            "color": "#ffcc3e",
+            "text_color": "#222222",
+            "layout": "band"
+          },
+          {
+            "id": "studio-block-3",
+            "type": "text",
+            "html": "<h2>Jetzt bekommen deine Songs den Sound, den sie verdienen!</h2><p>Dein größter Wunsch ist es, dass deine Musik bei jetzigen und künftigen Fans den größtmöglichen Anklang findet. Sobald die Songs released werden, gibt es kein Zurück mehr.</p><p>Deshalb ist es jetzt wichtig alles zu geben und keine Kompromisse einzugehen!</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-4",
+            "type": "text",
+            "html": "<blockquote>&quot;Das Letzte was du willst, ist in ein paar Jahren zurückzublicken und mit deinen Songs unzufrieden zu sein.&quot;</blockquote>",
+            "color": "#252932",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-5",
+            "type": "image",
+            "asset_ref": "mixing",
+            "caption": "",
+            "layout": "full-bleed"
+          },
+          {
+            "id": "studio-block-6",
+            "type": "text",
+            "html": "<h3>Lass uns etwas erschaffen, worauf du STOLZ sein kannst:</h3><p>Ich werde alles Menschenmögliche dafür tun, deine Vision in ein kraftvolles, glasklares und professionelles Werk zu verwandeln, welches du und deine Fans für den Rest eures Lebens feiern werdet.</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-7",
+            "type": "text",
+            "html": "<h3>NOCH FRAGEN?</h3><p>Robin Wiemer · 0176 70731185</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "band"
+          }
+        ]
+      },
+      {
+        "id": "studio-section-2",
+        "title": "Deine Leistungen",
+        "blocks": [
+          {
+            "id": "studio-block-8",
+            "type": "text",
+            "html": "<h2>Alle Details zu dem was du bekommst.</h2>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "band"
+          },
+          {
+            "id": "studio-block-9",
+            "type": "text",
+            "html": "<h2>Kurz gesagt: Du wirst eine hervorragende Produktion bekommen!</h2>",
+            "color": "#ffcc3e",
+            "text_color": "#222222",
+            "layout": "band"
+          },
+          {
+            "id": "studio-block-10",
+            "type": "text",
+            "html": "<h3>Studio / Zoom Sessions</h3><p>In einer gemeinsamen Sessions nehmen wir deine Ideen und produzieren diese gemeinsam zu ersten Demos. Solltest du aus einem anderen Ort kommen, können wir auch komplett Remote arbeiten, indem wir die Sessions über Zoom machen.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-11",
+            "type": "text",
+            "html": "<h3>Recording (fällt weg)</h3><p>Beim Vocalrecording achte ich selbstverständlich darauf, dass alle Aufnahmen perfekt auf der Musik sitzen. Am Ende gehen wir alle Aufnahmen durch und entscheiden uns zusammen für den besten Take.</p><p>Für die Aufnahmen steht eine Auswahl an hochwertigen Mikrofonen z.B. Neumann U87, M147, TLM 103, AT4040 oder Shure SM7b zur Verfügung.</p><p>Bei kompletten Remote Produktionen zeige ich dir, wie du die Vocals am besten Zuhause aufnehmen kannst oder helfe dir dabei, ein Studio in deiner Nähe zu finden.</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-12",
+            "type": "text",
+            "html": "<h3>Arrangement &amp; Produktion</h3><p>Im Anschluss arrangiere ich - in enger Abstimmung mit dir - die Demos zu fertigen Produktionen.</p><p>Um den Prozess für dich so einfach wie möglich zu gestalten, findet im Anschluss eine Live-Abnahme über Zoom statt, in der wir die Produktionen gemeinsam durchhören und nach deinen Wünschen anpassen</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-13",
+            "type": "text",
+            "html": "<h3>Mixing</h3><p>Deine Songs werden von mir persönlich gemischt. Dadurch profitierst du von der Erfahrung, die ich in über 12 Jahren und in unzähligen Produktionen als Mixing Engineer im Urban &amp; Modern Pop sammeln durfte.</p><p>Auch nach dem Mixing treffen wir uns wieder zu einer Abnahme über Zoom.</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-14",
+            "type": "text",
+            "html": "<h3>Mastering</h3><p>Sobald alle Mixe von dir abgesegnet worden sind, gehen die Songs zum Mastering. Hier wird der Klang der Songs aufeinander angepasst und bekommt den druckvollen, lauten, klaren Sound um überall – Egal ob Auto oder Smartphone – gut zu klingen.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-15",
+            "type": "image",
+            "asset_ref": "portrait",
+            "caption": "",
+            "layout": "full-bleed"
+          }
+        ]
+      },
+      {
+        "id": "studio-section-3",
+        "title": "Zusätzliche Leistungen",
+        "blocks": [
+          {
+            "id": "studio-block-16",
+            "type": "text",
+            "html": "<h2>Diese Leistungen sind NICHT enthalten</h2>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "band"
+          },
+          {
+            "id": "studio-block-17",
+            "type": "text",
+            "html": "<h2>Doch sie können bei Bedarf dazu gebucht werden.</h2>",
+            "color": "#ffcc3e",
+            "text_color": "#222222",
+            "layout": "band"
+          },
+          {
+            "id": "studio-block-18",
+            "type": "text",
+            "html": "<h3>Songwriting-Team</h3><p>Solltest du mehr Hilfe beim Songwriting benötigen, können wir in den ersten Sessions auch mit einem Songwriting-Team arbeiten. Hier arbeiten wir mit sehr talentierten und erfolgreichen Songwritern zusammen, um wirklich alles beim Songwriting herausholen zu können.</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-19",
+            "type": "image",
+            "asset_ref": "piano",
+            "caption": "",
+            "layout": "full-bleed"
+          },
+          {
+            "id": "studio-block-20",
+            "type": "text",
+            "html": "<h3>Studiomusiker</h3><p>Sollten wir für die Produktion Unterstützung von Instrumentalisten benötigen kümmere ich mich um die Organisation. Ich arbeite hierfür mit einigen der besten Studiomusikern des Landes zusammen, die schon mit den größten Künstlern gearbeitet haben (SIDO, Kontra K, Tom Gregory, Alexander Knappe uvm...)</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "panel"
+          }
+        ]
+      },
+      {
+        "id": "studio-section-4",
+        "title": "Produktionsablauf",
+        "blocks": [
+          {
+            "id": "studio-block-21",
+            "type": "image",
+            "asset_ref": "console",
+            "caption": "",
+            "layout": "full-bleed"
+          },
+          {
+            "id": "studio-block-22",
+            "type": "text",
+            "html": "<h2>Jeder Schritt des Prozesses erklärt</h2>",
+            "color": "#ffcc3e",
+            "text_color": "#222222",
+            "layout": "band"
+          },
+          {
+            "id": "studio-block-23",
+            "type": "text",
+            "html": "<h3>SCHRITT 1 | PRODUKTIONSPLANUNG</h3><p>Hier sind wir gerade. Du bekommst eine genaue Übersicht über alle enthaltenen Leistungen, den Produktionsablauf sowie das Investment für einen optimalen Sound.</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-24",
+            "type": "text",
+            "html": "<h3>SCHRITT 2 | ZEITPLAN</h3><p>Danach verabreden wir unsere Produktionstermine.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-25",
+            "type": "image",
+            "asset_ref": "recording",
+            "caption": "",
+            "layout": "full-bleed"
+          },
+          {
+            "id": "studio-block-26",
+            "type": "text",
+            "html": "<h3>SCHRITT 3 | ANZAHLUNG</h3><p>Zur Terminbindung ist eine Anzahlung von 50% nötig. Diese muss dann innerhalb der nächsten 7 Tage auf meinem Konto eingehen. Bei größeren Produktionen kann gern auch eine individuelle Ratenzahlung vereinbart werden.</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-27",
+            "type": "text",
+            "html": "<h3>SCHRITT 4 | FILES</h3><p>Spätestens eine Woche vor Produktionsbeginn, schickst du mir deine Demos. Damit alles flüssig läuft, bekommst du dazu eine genaue Anleitung von mir.</p><p>Sollten wir auf eine Produktion in gemeinsamen Session geeinigt haben, entfällt dieser Schritt.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-28",
+            "type": "text",
+            "html": "<h3>SCHRITT 5 | FINALE ZAHLUNG</h3><p>Die restliche Zahlung muss spätestens zu Beginn des Monats auf meinem Konto eingegangen sein, in dem die Produktion beginnt. Ab jetzt dreht sich alles nur noch um DEINE Musik.</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-29",
+            "type": "image",
+            "asset_ref": "studio",
+            "caption": "",
+            "layout": "full-bleed"
+          },
+          {
+            "id": "studio-block-30",
+            "type": "text",
+            "html": "<h3>SCHRITT 6 | STUDIO SESSIONS</h3><p>Im ersten Schritt treffen wir uns zu gemeinsamen Sessions im Studio oder über Zoom. Hier erarbeiten wir zusammen die ersten Demos und nehmen die Vocals für deine Songs auf.</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-31",
+            "type": "text",
+            "html": "<h3>SCHRITT 7 | Arrangement &amp; Produktion</h3><p>Im Anschluss arrangiere ich - in enger Abstimmung mit dir - die Demos zu fertigen Produktionen.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-32",
+            "type": "text",
+            "html": "<h3>SCHRITT 8 | MIXING/MASTERING</h3><p>Nachdem die Produktion aller Songs abgesegnet ist, werde ich die Songs mischen und mastern, damit sie separat, sowie zusammenhängend als Album, EP oder Single alle Ansprüche einer modernen Produktion erfüllen.</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-33",
+            "type": "text",
+            "html": "<h3>SCHRITT 9 | REVISIONEN</h3><p>Nach der Produktion und dem Mixing finden jeweils Abnahmen statt, durch die du die Möglichkeit auf Revisionen bekommst. Dazu treffen wir uns in Zoom Sessions in denen wir zusammen über den aktuellen Stand hören und deine Änderungswünsche direkt im Call umsetzten. Solltest du dir nach dem Call noch unsicher sein, bekommst du den aktuellen Stand von mir zugeschickt und hast 2 Tage Zeit, mir weitere Änderungswünsche mitzuteilen.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-34",
+            "type": "text",
+            "html": "<h3>SCHRITT 10 | SENDEN DES FINALEN MASTERS!</h3><p>Das wars! Die Masters sind fertig und ich schicke sie dir direkt in deine Inbox.</p>",
+            "color": "#ffcc3e",
+            "text_color": "#222222",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-35",
+            "type": "text",
+            "html": "<h3>Zeitrahmen</h3><p>Das gesamte Projekt ist üblicherweise innerhalb von 3 bis 4 Monaten* nach dem ersten Produktions Termin abgeschlossen.</p><p>Am meisten wird das vom Revisionsprozess beeinflusst. Je schneller ich die Revisionen habe, umso schneller läuft der ganze Prozess.</p><p>Projekte mit mehr Songs tendieren dazu länger zu dauern als kleinere Projekte. Trotzdem ist der Revisionsprozess der größte Faktor.</p><p>*gerechnet wird hier mit einem Projekt, das etwa 6 Songs umfasst.</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          }
+        ]
+      },
+      {
+        "id": "studio-section-5",
+        "title": "Über Robin",
+        "blocks": [
+          {
+            "id": "studio-block-36",
+            "type": "image",
+            "asset_ref": "about",
+            "caption": "",
+            "layout": "full-bleed"
+          },
+          {
+            "id": "studio-block-37",
+            "type": "text",
+            "html": "<h2>ÜBER 13 JAHRE PROFESSIONELLE ERFAHRUNG</h2>",
+            "color": "#ffcc3e",
+            "text_color": "#222222",
+            "layout": "band"
+          },
+          {
+            "id": "studio-block-38",
+            "type": "text",
+            "html": "<h3>Hi, Ich bin Robin,</h3><p>Mit 15 Jahren begann ich, eigene Beats zu produzieren. Seitdem hat mich nichts mehr aus der Welt der Musikproduktion herausholen können. Ich baute mir mein eigenes Studio und verbrachte darin so gut wie die Hälfte meiner Jugend. Während meine Freunde in Clubs feiern gingen, beschäftigte ich mich mit Kompressoren, Equalizern und Synthiss. Von 2009-2010 studierte ich Audio Engineering an der SAE in Berlin und fand dort viele neue Kontakte &amp; Freunde. Inzwischen bin ich hauptsächlich im Urban und modern Pop Genre unterwegs, besitze meine eigene Verlagsedition und arbeite dabei sowohl gerne für bereits etablierte Künstler als auch für Newcomer.</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-39",
+            "type": "text",
+            "html": "<h3>NOCH FRAGEN?</h3><p>Robin Wiemer · 0176 70731185</p>",
+            "color": "#222222",
+            "text_color": "#ffffff",
+            "layout": "band"
+          }
+        ]
+      },
+      {
+        "id": "studio-section-6",
+        "title": "Investition",
+        "blocks": [
+          {
+            "id": "studio-block-40",
+            "type": "text",
+            "html": "<h2>Investition</h2>",
+            "color": "#ffcc3e",
+            "text_color": "#222222",
+            "layout": "band"
+          },
+          {
+            "id": "studio-block-41",
+            "type": "pricing",
+            "title": "Full Production",
+            "required_choice": false,
+            "items": [
+              {
+                "id": "studio-production",
+                "name": "Arrangement & Produktion",
+                "description": "Remote Produktion ohne Recording · 6 % Paketrabatt",
+                "unit_price": "750.00",
+                "quantity": "3",
+                "tax_rate": "7.00",
+                "billing": "once",
+                "kind": "fixed",
+                "selected": true,
+                "editable_quantity": false,
+                "discount_type": "percent",
+                "discount_value": "6"
+              },
+              {
+                "id": "studio-mixing",
+                "name": "Mixing",
+                "description": "3 Songs · 6 % Paketrabatt",
+                "unit_price": "400.00",
+                "quantity": "3",
+                "tax_rate": "7.00",
+                "billing": "once",
+                "kind": "fixed",
+                "selected": true,
+                "editable_quantity": false,
+                "discount_type": "percent",
+                "discount_value": "6"
+              },
+              {
+                "id": "studio-mastering",
+                "name": "Mastering",
+                "description": "Inklusive",
+                "unit_price": "0.00",
+                "quantity": "3",
+                "tax_rate": "7.00",
+                "billing": "once",
+                "kind": "fixed",
+                "selected": true,
+                "editable_quantity": false,
+                "discount_type": "percent",
+                "discount_value": "0"
+              }
+            ]
+          },
+          {
+            "id": "studio-block-42",
+            "type": "pricing",
+            "title": "Optional",
+            "required_choice": false,
+            "items": [
+              {
+                "id": "studio-songwriting",
+                "name": "Songwriting-Team",
+                "description": "Je Song",
+                "unit_price": "250.00",
+                "quantity": "1",
+                "tax_rate": "7.00",
+                "billing": "once",
+                "kind": "optional",
+                "selected": false,
+                "editable_quantity": true,
+                "discount_type": "percent",
+                "discount_value": "0"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "studio-section-7",
+        "title": "Geschäftsbedingungen",
+        "blocks": [
+          {
+            "id": "studio-block-43",
+            "type": "text",
+            "html": "<h2>Geschäftsbedingungen</h2>",
+            "color": "#ffcc3e",
+            "text_color": "#222222",
+            "layout": "band"
+          },
+          {
+            "id": "studio-block-44",
+            "type": "text",
+            "html": "<h3>§ 1 Vertragsgegenstand</h3><p>1) Produktionsrahmen: Künstlerische Musikproduktion von 3 Tracks (insgesamt maximal 10 Minuten) in technisch einwandfreiem Zustand.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "default"
+          },
+          {
+            "id": "studio-block-45",
+            "type": "text",
+            "html": "<h3>§ 2 Durchführung des Projekts &amp; Gewährleistung</h3><p>1) Die erbrachte Leistung wird dem Auftraggeber durch den Produzenten als Download-Link im Format Stereo .wav in (24bit - 44,1kHz) zur Verfügung gestellt. Auf Wunsch erhält der Auftraggeber zusätzlich eine ungemasterte instrumental und Live Version der Produktion.</p><p>2) Weitere zusätzliche Versionen oder Exporte fallen nicht in den Produktionsrahmen und werden mit mit 50,00 EUR (netto) pro Stunde veranschlagt.</p><p>3) Der Produktionsrahmen schließt pro Track bis zu 2 Mixrevisionen ein. Technische Gründe für Revisionen (wie Clippings, Schnittfehler, Fehltrigger) fallen nicht unter die Revisionen. Weitere zusätzliche geschmacklich bedingte Revisionen werden mit 50,00 EUR (netto) pro Stunde veranschlagt.</p><p>4) Der Auftraggeber verpflichtet sich das gelieferte Material zu prüfen. Ein Revisionswunsch muss innerhalb von 14 Tagen nach Lieferdatum erfolgen. Ansonsten gilt das gelieferte Material als abgenommen. Damit sind weitere kostenfreie Revisionen der jeweiligen Produktionsphase ausgeschlossen.</p><p>5) Der Produzent übernimmt die Sicherung der erstellten Leistung für min. 12 Monate nach Produktionsabschluss.</p><p>6) Studiotermine sowie Produktionsslots, die vom Auftraggeber weniger als 14 Kalendertage vor dem vereinbarten Termin abgesagt oder verschoben werden, sowie Termine, zu denen der Auftraggeber ohne vorherige Absage nicht erscheint, müssen innerhalb von 4 Wochen nach dem ursprünglich vereinbarten Termin nachgeholt werden. Erfolgt innerhalb dieser Frist keine Nachholung des Termins, wird für den reservierten Termin eine Ausfallgebühr berechnet. Die Ausfallgebühr beträgt: 250,00 EUR für eine Produktions- oder Songwriting-Session 100,00 EUR für einen Recording-Termin Dem Auftraggeber bleibt der Nachweis vorbehalten, dass kein oder ein wesentlich geringerer Schaden entstanden ist.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "default"
+          },
+          {
+            "id": "studio-block-46",
+            "type": "text",
+            "html": "<h3>§ 3 Datenschutz</h3><p>1) Der Auftraggeber verpflichtet sich der Geheimhaltung über Vertragsinhalte, Preise, Absprachen, Produktionsvorgängen sowie sämtlichen vertraulichen Informationen.</p><p>2) Sämtliches zur Produktion gehörendes Material (inkl. Demos des Auftraggebers), darf auch ohne Zustimmung des Auftraggebers, für eigene Werbung, des Produzenten veröffentlicht werden, es sei denn der Künstler widerspricht diesem ausdrücklich in Textform.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "default"
+          },
+          {
+            "id": "studio-block-47",
+            "type": "text",
+            "html": "<h3>§ 4 Vergütung, Zahlung &amp; Rechnung</h3><p>1) Bei Vertragsschluss ist eine Anzahlung in Höhe von 50% der vereinbarten Vergütung zu erbringen, innerhalb von 7 Tagen nach Anforderung durch den Produzenten.</p><p>2) Die restliche Vergütung erfolgt spätestens zum 01. des Monats in dem die Produktion beginnt.</p><p>3) Die Zahlungen erfolgen auf folgendes Konto: Name:                         Robin Wiemer IBAN:                           DE52100110012627673200 BIC:                             NTSBDEB1XXX</p><p>4) Ein gewährter Mengen-, Paket- oder sonstiger Rabatt gilt ausschließlich unter der Voraussetzung der vollständigen Durchführung und Abnahme sämtlicher vertraglich vereinbarten Leistungen.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "default"
+          },
+          {
+            "id": "studio-block-48",
+            "type": "text",
+            "html": "<h3>§ 5 Regelungen bei vorzeitiger Vertragsbeendigung</h3><p>1) Bei vorzeitiger Beendigung des Vertrages auf Veranlassung des Auftraggebers vor Beginn der Produktion hat der Produzent einen Anspruch auf eine Schadenersatzpauschale in Höhe von 30% der vereinbarten Vergütung. Dem Auftraggeber ist der Nachweis gestattet, dass ein Schaden oder eine Wertminderung überhaupt nicht entstanden oder wesentlich niedriger als die Pauschale ist.</p><p>2) Bei vorzeitiger Beendigung des Vertrages auf Veranlassung des Auftraggebers nach Beginn der Produktion werden die bis dahin erbrachten Leistungen vom Produzenten abgerechnet, mindestens jedoch 30% der vereinbarten Vergütung. Sollte der Gesamtbetrag der erbrachten Leistungen niedriger sein als die bereits geleistete Zahlung, wird der überschüssige Betrag an den Auftraggeber zurückgezahlt.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "default"
+          },
+          {
+            "id": "studio-block-49",
+            "type": "text",
+            "html": "<h3>§ 6 Urheberrechte &amp; Nutzungsrechte</h3><p>1) Der Auftraggeber ist zuständig für sämtliche Urheber- oder Nutzungsrechte des von ihm in die Produktion eingebrachten Materials, und trägt die alleinige Verantwortung, sowie Haftung für sämtliche nötigen ggf. schriftliche Genehmigungen der Originalurheber. Der Produzent ist nicht verpflichtet diese Genehmigung der Nutzungsrechte zu prüfen. Der Auftraggeber ist ebenfalls für alle nötigen Regelungen sowie anfallende Kosten von Leistungsschutzrechten zuständig. Der Auftraggeber haftet im Falle von entstehenden Nachteilen oder Schäden allein.</p><p>2) Alle Urheberrechte, die aus der Leistung des Produzenten entstehen, verbleiben beim Urheber. Der Auftraggeber ist verpflichtet, die Songs entsprechend bei der GEMA anmelden.</p><p>3) Der Produzent überträgt dem Auftraggeber sämtliche Nutzungsrechte an dem Material, welches durch den Produzenten erstellt wurde. Jedoch erst nach vollständiger Zahlung der vereinbarten Vergütung.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "default"
+          },
+          {
+            "id": "studio-block-50",
+            "type": "text",
+            "html": "<h3>§ 7 Haftung &amp; Hausrecht</h3><p>1) Für mitgebrachtes oder untergestelltes Eigentum bzw. Fremdeigentum wird keine Haftung übernommen.</p><p>2) Das Mitbringen von Projektfremden wie z.B. Freunde, Bekannte oder Familienangehörige ist im Vorfeld mit dem Produzenten abzusprechen.</p><p>3) Für Schäden an der Studioeinrichtung, die durch den Auftraggeber und/oder deren Gästen verursacht werden, wird der Auftraggeber haftbar gemacht.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "default"
+          },
+          {
+            "id": "studio-block-51",
+            "type": "text",
+            "html": "<h3>§ 8 Vertragsänderungen</h3><p>1) Alle Änderungen dieses Vertrages sind nur rechtswirksam, wenn sie schriftlich vereinbart werden.</p><p>2) Im Übrigen gelten die Vorschriften des BGB über den Werkvertrag.</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "default"
+          },
+          {
+            "id": "studio-block-52",
+            "type": "text",
+            "html": "<h3>§ 9 Salvatorische Klausel</h3><p>1) Sollte eine Bestimmung dieses Vertrages unwirksam sein, so bleibt der Vertrag im Übrigen wirksam.</p><p>2) Für den Fall der Unwirksamkeit beantragt sich die Gesellschafter, eine neue Regelung zu treffen, die wirtschaftlich der unwirksamen Regelung weitestgehend entspricht.</p><p>3) Gerichtstand für alle Streitigkeiten aus diesem Vertrag ist für Kaufleute Berlin (§38 Abs. 1 ZPO)</p>",
+            "color": "#ffffff",
+            "text_color": "#333333",
+            "layout": "default"
+          }
+        ]
+      },
+      {
+        "id": "studio-section-8",
+        "title": "Nächste Schritte",
+        "blocks": [
+          {
+            "id": "studio-block-53",
+            "type": "image",
+            "asset_ref": "equipment",
+            "caption": "",
+            "layout": "full-bleed"
+          },
+          {
+            "id": "studio-block-54",
+            "type": "text",
+            "html": "<h2>ALLES SIEHT GUT FÜR DICH AUS?</h2>",
+            "color": "#ffcc3e",
+            "text_color": "#222222",
+            "layout": "band"
+          },
+          {
+            "id": "studio-block-55",
+            "type": "text",
+            "html": "<h3>DAS IST ALS NÄCHSTES ZU TUN:</h3><p>Schritt 1: Prüfe dein Angebot und unterschreibe unten mit deinem Namen. Klicke anschließend auf „Angebot verbindlich annehmen“.</p><p>Schritt 2: Ich werde dir dann eine Anzahlungsrechnung schicken. (Fälligkeit wie abgesprochen)</p><p>Schritt 3: Sobald die Anzahlung bei mir eingegangen ist, sende ich dir eine Bestätigung und wir setzten den Prozess fort.</p>",
+            "color": "#ffcc3e",
+            "text_color": "#222222",
+            "layout": "panel"
+          },
+          {
+            "id": "studio-block-56",
+            "type": "signature",
+            "title": "Lass uns deine Musik zum Leben erwecken.",
+            "html": "<p>Hallo {{kontakt}}, ich freue mich auf unsere Zusammenarbeit. Bitte bestätige die ausgewählten Leistungen und die Geschäftsbedingungen mit deiner Unterschrift.</p>"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,116 @@
+# proposals
+
+Eigenständige deutschsprachige Angebotsverwaltung mit Laravel 12, PHP 8.2, MySQL (alternativ SQLite), Blade, Tailwind, Alpine.js, Tiptap und SortableJS. Die Anwendung läuft lokal unter **http://proposals:8888**. MAMP muss dazu gestartet sein.
+
+## Start auf diesem Mac
+
+```bash
+cd /Users/robinwiemer/Sites/apps/proposals
+bin/proposals dev
+```
+
+Das startet die Versandwarteschlange und den Scheduler. Mit `Ctrl+C` werden beide Prozesse beendet. Die Oberfläche nutzt die bereits gebauten Dateien in `public/build`; dafür muss kein Vite-Server laufen. Für Änderungen an CSS und JavaScript: `bin/proposals dev --assets`.
+
+MAMP-Host: `proposals`, Port `8888`, PHP `8.2`, Document Root `/Users/robinwiemer/Sites/apps/proposals/public`. Nur `public` darf als Webverzeichnis freigegeben sein. MAMP-Änderungen mit „Speichern“ übernehmen. Auf diesem Mac sind Apache und MySQL erforderlich. Die Anwendung verwendet die eigene MySQL-Datenbank `proposals` und den ausschließlich dafür berechtigten Benutzer `proposals_app`. Die Verbindung erfolgt über `/Applications/MAMP/tmp/mysql/mysql.sock`, da MAMPs MySQL-TCP-Zugang deaktiviert ist. Die Zugangsdaten stehen nur in `.env`. Die lokale Node-Version in `.tools` ist optional und wird von `bin/proposals` automatisch verwendet; andernfalls muss Node 22.12+ oder 24 installiert sein.
+
+## Erstinstallation auf einem anderen Rechner
+
+```bash
+cp .env.example .env
+composer install
+php artisan key:generate
+php artisan migrate --seed
+php artisan proposals:admin name@firma.de --name="Dein Name"
+npm ci
+npm run build
+```
+
+Die `.env.example` verwendet für eine unabhängige Erstinstallation weiterhin SQLite. Für MySQL vor `migrate` eine eigene Datenbank und einen Benutzer anlegen und `DB_CONNECTION=mysql`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` sowie je nach Umgebung `DB_SOCKET` oder Host/Port setzen.
+
+`APP_URL` muss der tatsächlichen Adresse entsprechen. SQLite verwendet `database/database.sqlite`; bei einer Kopie ohne Datenbank zunächst eine leere Datei dort anlegen. `storage` und `bootstrap/cache` müssen für PHP beschreibbar sein. Nicht erneut `key:generate` auf einer bestehenden Installation ausführen: Der Schlüssel wird auch für verschlüsselte Empfängerlinks und Nachweisdaten benötigt.
+
+Es gibt keine öffentliche Registrierung. Weitere Mitarbeiter lädt ein Administrator unter **Team** ein. Optional erzeugt `bin/proposals artisan db:seed --class=DemoSeeder` klar als Demo markierte Kunden und Angebote mit fiktiven Adressen. Der Demo-Seeder versendet keine E-Mails und ist wiederholbar.
+
+## Ein Angebot abschließen
+
+1. Unter **Kunden** ein Unternehmen mit Ansprechpartner anlegen.
+2. **Neues Angebot** wählen, Kunden, Titel und eine Vorlage auswählen.
+3. Im Editor Titelbild, Abschnitte, Texte, Bilder, Videos und Preistabellen bearbeiten. Abschnitte und Blöcke sind über den Griff verschiebbar. Änderungen werden automatisch gespeichert.
+4. Mit **Vorschau** Preise, Pakete und optionale Leistungen ausprobieren. Die Vorschau erfasst keine Öffnungen und ermöglicht keine Annahme.
+5. Unter **Weiter zum Teilen** den Dokumentstand veröffentlichen. Einen Unterzeichner und bei Bedarf zusätzliche Leser anlegen. Jeden persönlichen Link kopieren oder einen E-Mail-Versand starten.
+6. Der Unterzeichner wählt Leistungen und Mengen, stimmt ausdrücklich zu und unterschreibt mit Namen oder Zeichnung. Anschließend steht das PDF zur Verfügung, sofern der Download im veröffentlichten Branding aktiviert war.
+
+Die Platzhalter `{{kunde}}`, `{{kontakt}}`, `{{angebot}}` und `{{absender}}` werden beim Veröffentlichen ersetzt. `kontakt` bezeichnet den ersten Kundenkontakt; die persönliche E-Mail nutzt den jeweiligen Empfängernamen. Vorlagen und Bibliotheksbausteine werden beim Einfügen kopiert. Spätere Vorlagenänderungen wirken sich nicht auf bestehende Angebote aus.
+
+Angebote lassen sich in der Angebotsliste über das Papierkorb-Symbol oder in den Details über **Angebot löschen** nach Bestätigung endgültig entfernen. Das gilt für alle Status einschließlich archivierter und angenommener Angebote. Dabei werden auch Dokumentstände, Empfängerlinks, Aktivitäten, Versandaufträge und vorhandene Unterschriftsnachweise gelöscht. Kunden, Vorlagen und gemeinsam verwendete Bilder bleiben erhalten. Noch ausstehende Versandjobs für das gelöschte Angebot werden beim Verarbeiten übersprungen. **Archivieren** bleibt als umkehrbare Alternative verfügbar.
+
+Die Vorlage **Musikproduktion · Michael-Paul-Design** übernimmt die Studiofotos, das Logo, Roboto-Schriften, gelbe Titelbänder und anthrazitfarbene Textflächen aus dem bereitgestellten PDF. Acht bearbeitbare Abschnitte enthalten die Referenztexte, Beispielpreise und Geschäftsbedingungen; Kundennamen werden über Platzhalter eingesetzt. Die frühere Unterschrift und Annahmedaten sind nicht enthalten. Unter **Dokument → Design** lässt sich das Studio-Design auswählen; Textfarbe und Blocklayout sind pro Baustein einstellbar. Titelbild und Logo lassen sich unabhängig austauschen. Der PDF-Export verwendet lokale Bilddateien und eingebettete Schriften.
+
+Für eine neue Installation nach Anlage eines Administrators: `bin/proposals artisan proposals:install-studio-template`. Der Befehl legt die Vorlage und private Bilddateien an; eine bereits vorhandene gleichnamige Vorlage wird nicht überschrieben. Optional ordnet `--user=ID` die Bilder einem bestimmten aktiven Teammitglied zu. Die Quelldateien liegen in `resources/templates/studio`; die vollständigen Latin-Schriften für PDFs in `resources/fonts/studio`.
+
+## Dokumentstände und Preise
+
+- Automatisches Speichern nutzt eine Versionsnummer. Bei einer parallelen Änderung wird der Speichervorgang mit einem sichtbaren Konflikt gestoppt; ein Neuladen erfolgt nur nach ausdrücklicher Bestätigung im Editor.
+- Der Kundenlink zeigt ausschließlich den zuletzt veröffentlichten Stand einschließlich Branding, Kundendaten, Inhalten, Währung und Ablaufdatum. Nach Änderungen ausdrücklich **Aktualisierung veröffentlichen** wählen. Ein sofortiger Entzug ist über Widerruf oder Archivierung möglich.
+- Bei Annahme werden Version, Auswahl, Endbeträge, Name, Empfängeradresse, Zustimmung, Zeitpunkt, Unterschriftsart sowie verschlüsselte IP-Adresse und Browserangabe gespeichert. SHA-256-Prüfsummen mit stabil sortierten Objektfeldern verbinden Dokument und Annahmenachweis; die Reihenfolge von Abschnitten und Positionen bleibt dabei erhalten. Alte Versionen können nicht unterschrieben werden; mehrfache Übermittlung derselben Annahme erzeugt keine zweite Unterschrift.
+- Angenommene Angebote sind gesperrt. Die Aktion **Duplizieren** erstellt einen unabhängigen Entwurf aus dem angenommenen Inhalt. Abgelaufene Angebote lassen sich über einen neuen veröffentlichten Stand verlängern; abgelehnte Angebote über eine Kopie neu aufsetzen.
+- Preise werden verbindlich auf dem Server mit Dezimalarithmetik berechnet. Menge × Einzelpreis, anschließend Positionsrabatt, dann Rundung auf Cent (HALF_UP). Die Steuer wird je gerundeter Position berechnet und ebenfalls auf Cent gerundet. Einmalige, monatliche und jährliche Summen bleiben getrennt. Festbetragsrabatte gelten für die gesamte Position. Katalogbeträge werden in der Dokumentwährung übernommen; es findet keine Währungsumrechnung statt.
+- Dashboard-Werte berücksichtigen einmalige Bruttobeträge in EUR; wiederkehrende Beträge sind in den jeweiligen Angeboten separat sichtbar. Die Abschlussquote ist angenommen / (angenommen + abgelehnt).
+- Betrachtungszeiten sind Näherungswerte: sichtbare, aktive Abschnitte werden in Intervallen erfasst. Ausbleibendes Tracking ist kein Beleg dafür, dass ein Angebot nicht gelesen wurde.
+
+## E-Mails und Queue
+
+Standardmäßig ist `MAIL_MAILER=log` gesetzt. **Testversand** bedeutet, dass die E-Mail ausschließlich nach `storage/logs/laravel.log` geschrieben wird. Das gilt auch für Einladungen und Passwortzurücksetzungen. Einladungslinks werden zusätzlich direkt in der Teamansicht bereitgestellt.
+
+Status: **In Warteschlange → Wird versendet → Lokal protokolliert** beziehungsweise **An Mailtransport übergeben** oder **Fehlgeschlagen**. Eine erfolgreiche SMTP-Übergabe bestätigt keine Zustellung ins Postfach. Versandfehler werden mit begrenzten Wiederholungen behandelt. Erneutes Versenden legt einen neuen Versandauftrag an. Widerrufene, archivierte oder abgelaufene Links werden nicht versendet.
+
+Für echten Versand in `.env` beispielsweise:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtp
+MAIL_HOST=smtp.dein-anbieter.de
+MAIL_PORT=587
+MAIL_USERNAME=dein-benutzer
+MAIL_PASSWORD="dein-passwort"
+MAIL_FROM_ADDRESS=angebote@deine-firma.de
+MAIL_FROM_NAME="Deine Firma"
+```
+
+TLS, Port und Zugangsdaten richten sich nach dem Anbieter (für implizites TLS z. B. `MAIL_SCHEME=smtps`, Port 465). Danach `bin/proposals artisan config:clear` ausführen und den Queue-Prozess neu starten. Absender und Antwortadresse in den Firmeneinstellungen passend setzen.
+
+Entwicklungsbefehle einzeln:
+
+```bash
+bin/proposals artisan queue:work --sleep=1 --tries=3 --timeout=60
+bin/proposals artisan schedule:work
+bin/proposals artisan queue:failed
+bin/proposals artisan queue:retry all
+```
+
+Für einen späteren Serverbetrieb Queue als überwachten Dienst und Scheduler per Cron (`* * * * * php /pfad/artisan schedule:run`) einrichten. Die lokale Adresse `proposals:8888` ist für externe Empfänger nicht erreichbar. Für externe Nutzung sind eine erreichbare HTTPS-Adresse und ein entsprechend gesetztes `APP_URL` erforderlich.
+
+## Prüfungen
+
+```bash
+bin/proposals check
+```
+
+Der Befehl führt die Laravel-Tests mit separater In-Memory-Datenbank aus, prüft Editor und Kundenansicht in JSDOM und erstellt einen produktiven Vite-Build. Die Tests decken den Ablauf von Kundenanlage bis zum unterschriebenen PDF, Rollen, Einladungen, Passwortzurücksetzung, private Medien, Preisberechnung, Konflikte, veraltete Versionen, Ablauf/Widerruf, Versandfehler und eingefrorene Annahmen ab. DOM-Tests prüfen Tiptap, Abschnittswechsel, Preispositionen, Speichern, Konflikte, Zusatzleistungen und Zustimmung. JSDOM ersetzt keine visuelle Prüfung in einem echten Browser.
+
+Testartefakte liegen ausschließlich unter `storage/app/test-fixtures`. Auf macOS lassen sich die PDF-Seiten visuell rendern:
+
+```bash
+swift -module-cache-path /tmp/proposals-swift-cache tests/Frontend/render-pdf.swift \
+  storage/app/test-fixtures/signed.pdf storage/app/test-fixtures/signed
+```
+
+## Daten und Sicherung
+
+Aktive Datenbank auf diesem Mac: MySQL `proposals`. Daten konsistent über MAMP/phpMyAdmin oder `mysqldump --single-transaction` sichern. Private Bilder: `storage/app/private`. Anwendungsschlüssel und Mailkonfiguration: `.env`. Diese drei Bestandteile gemeinsam sichern. Die bisherige SQLite-Datenbank bleibt als Rückfallkopie erhalten und wird nicht mehr aktualisiert; die zusätzliche Sicherung von SQLite und alter `.env` liegt unter `storage/app/private/backups/mysql-switch-20261020-144756`. Es gibt bewusst keinen öffentlichen Storage-Symlink. Dokumentbilder werden nur nach Anmeldung oder über einen gültigen Empfängerlink ausgeliefert.
+
+Die technische Nachweisspeicherung ist eine einfache elektronische Annahme, kein externer Identitäts- oder Zertifikatsdienst. Die Anwendung enthält keine SaaS-Abrechnung, Mandantenverwaltung, Zahlungen, CRM-Integrationen, Word-Import, Freigabeketten, Mehrfachunterschriften oder gleichzeitiges gemeinsames Editieren.
+
+## Referenzen
+
+Eigenes Branding und eigene Vorlageninhalte; öffentliche Bedienmuster aus den [Better-Proposals-Anleitungen](https://betterproposals.io/learn/articles-and-guides), dem [Erstellungsablauf](https://help.betterproposals.io/en/articles/1822518-creating-a-new-document-proposal), [Paketen und Zusatzleistungen](https://help.betterproposals.io/en/articles/5020230-selling-packages-and-optional-items) und [Änderungen nach dem Versand](https://help.betterproposals.io/en/articles/1921972-editing-a-document-after-it-is-sent). Technische Grundlage: [Laravel 12](https://laravel.com/docs/12.x) und [Dompdf](https://github.com/dompdf/dompdf). Die eingeloggte Originaloberfläche wurde nicht kopiert oder ausgelesen.

@@ -1,0 +1,18 @@
+@extends('layouts.app')
+@section('title','Einstellungen')
+@section('content')
+<div class="form-narrow"><div class="page-heading"><div><h1>Ganz Ihre Marke.</h1><p>Die Grundlage für Angebote, die sich nach Ihrem Unternehmen anfühlen.</p></div></div>
+<form method="post" action="{{ route('settings.update') }}" class="stack" x-data="brandForm(@js(old('logo',$settings['logo'])))">@csrf @method('PUT')
+<section class="card"><div class="card-header"><h2>Unternehmen & Erscheinungsbild</h2></div><div class="card-pad">
+<div class="field"><label for="company">Unternehmensname</label><input id="company" name="company" value="{{ old('company',$settings['company']) }}" required></div>
+<div class="form-grid"><div class="field"><label>Logo</label><input type="hidden" name="logo" :value="logo || ''"><template x-if="logo"><img class="image-preview" :src="'/bilder/'+logo" alt="Unternehmenslogo"></template><label class="file-button"><span x-text="busy?'Wird hochgeladen …':'Logo hochladen · PNG, JPG oder WebP'"></span><input type="file" accept="image/png,image/jpeg,image/webp" @change="upload($event)"></label><button type="button" x-show="logo" class="btn-link" style="margin-top:10px" @click="logo=null">Logo entfernen</button><p class="field-help text-danger" x-text="error"></p></div>
+<div><div class="field"><label for="color">Markenfarbe</label><div class="row"><input id="color" type="color" name="color" value="{{ old('color',$settings['color']) }}"><span class="small muted">Für neue Angebote und Branding</span></div></div><div class="field"><label for="font">Schrift im Angebot</label><select id="font" name="font"><option @selected($settings['font']==='Inter')>Inter</option><option @selected($settings['font']==='Georgia')>Georgia</option></select></div></div></div>
+<div class="form-grid"><div class="field"><label>Standardwährung</label><select name="currency">@foreach(['EUR','CHF','USD','GBP'] as $currency)<option @selected(old('currency',$settings['currency'])===$currency)>{{ $currency }}</option>@endforeach</select></div><div class="field"><label>Standardsteuer in %</label><input type="number" name="tax_rate" min="0" max="100" step=".01" value="{{ old('tax_rate',$settings['tax_rate']) }}" required></div></div>
+<div class="field"><label class="row"><input type="hidden" name="pdf_enabled" value="0"><input type="checkbox" name="pdf_enabled" value="1" @checked(old('pdf_enabled',$settings['pdf_enabled']))>Kunden dürfen ihr Angebot als PDF herunterladen</label></div>
+</div></section>
+<section class="card"><div class="card-header"><h2>E-Mail & persönliche Ansprache</h2></div><div class="card-pad">
+<div class="form-grid"><div class="field"><label>Absendername</label><input name="sender_name" value="{{ old('sender_name',$settings['sender_name']) }}" required></div><div class="field"><label>Antwortadresse</label><input type="email" name="sender_email" value="{{ old('sender_email',$settings['sender_email']) }}"><p class="field-help">Der tatsächliche Versand erfolgt über den konfigurierten Mailtransport.</p></div></div>
+<div class="field"><label>Standardbetreff</label><input name="email_subject" value="{{ old('email_subject',$settings['email_subject']) }}" required></div><div class="field"><label>Standardnachricht</label><textarea name="email_message" rows="7" required>{{ old('email_message',$settings['email_message']) }}</textarea><p class="field-help">Verfügbare Platzhalter: @{{kontakt}}, @{{kunde}}, @{{angebot}}, @{{absender}}.</p></div>
+</div></section><div class="row" style="justify-content:flex-end"><button class="btn btn-primary" :disabled="busy">Einstellungen speichern</button></div>
+</form></div>
+@endsection

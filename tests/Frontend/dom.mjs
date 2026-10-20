@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import { JSDOM, VirtualConsole } from 'jsdom';
+
+const fixtures = resolve('storage/app/test-fixtures');
+const mode = process.argv[2];
+if (!mode) {
+    await build({
+        entryPoints: ['resources/js/app.js'], bundle: true, splitting: true,
+        format: 'esm', platform: 'browser', target: 'es2022',
+        outdir: fixtures + '/js', logLevel: 'silent',
+    });
+    for (const page of ['editor', 'public', 'studio', 'delete']) {
+        execFileSync(process.execPath, [import.meta.filename, page], { stdio: 'inherit' });
+    }
+    process.exit(0);
+}
+
+const errors = [];
+const virtualConsole = new VirtualConsole();
+virtualConsole.on('jsdomError', error => errors.push(error.message));
+const fixture = mode === 'studio' ? 'michael-paul/editor' : mode;
+const dom = new JSDOM(await readFile(`${fixtures}/${fixture}.html`, 'utf8'), {
+    url: 'http://proposals:8888', pretendToBeVisual: true, virtualConsole,
+});
+const { window } = dom;
+for (const key of ['window', 'document', 'navigator', 'MutationObserver', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLSelectElement', 'Node', 'CustomEvent', 'DOMParser', 'ShadowRoot', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
+    Object.defineProperty(globalThis, key, { value: window[key], configurable: true, writable: true });
+}
+globalThis.confirm = () => true;
+window.HTMLCanvasElement.prototype.getContext = () => ({
+    beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, clearRect() {},
+});
+window.addEventListener('error', event => { errors.push(event.message); event.preventDefault(); });
+const tick = () => new Promise(resolve => setTimeout(resolve, 60));
+const calls = [];
+let conflict = false;
+let initialTotals;
+if (mode === 'public') {
+    const config = document.getElementById('document-config');
+    const data = JSON.parse(config.textContent);
+    data.track = false;
+    initialTotals = structuredClone(data.totals);
+    config.textContent = JSON.stringify(data);
+}
+globalThis.fetch = async (url, options) => {
+    const body = JSON.parse(options.body);
+    calls.push({ url, body });
+    let result;
+    if (mode !== 'public') {
+        result = conflict ? { message: 'Speicherkonflikt' } : { revision: body.revision + 1, saved_at: '12:00:00' };
+    } else {
+        result = structuredClone(initialTotals);
+        result.selection = structuredClone(body.selection);
+        const included = body.selection.selected.includes('optional');
+        result.lines.optional.included = included;
+        result.periods.once = included ? { net: 14000, tax: 2660, gross: 16660 } : { net: 10000, tax: 1900, gross: 11900 };
+    }
+    return { ok: !conflict, status: conflict ? 409 : 200, json: async () => result };
+};
+
+await import(pathToFileURL(`${fixtures}/js/app.js`).href);
+await tick();
+if (mode === 'delete') {
+    const forms = [...document.querySelectorAll('form[data-confirm]')].filter(form =>
+        form.querySelector('[name="_method"]')?.value === 'DELETE' &&
+        /^\/angebote\/\d+$/.test(new URL(form.action).pathname));
+    assert.equal(forms.length, 2, 'Every proposal row has a delete action');
+    for (const form of forms) {
+        assert.ok(form.querySelector('[name="_token"]'), 'Delete form includes CSRF protection');
+        assert.match(form.dataset.confirm, /Unterschriftsnachweise/);
+        assert.match(form.dataset.confirm, /nicht rückgängig/);
+        let message;
+        window.confirm = text => { message = text; return false; };
+        assert.equal(form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })), false, 'Cancel prevents deletion');
+        assert.equal(message, form.dataset.confirm);
+        window.confirm = () => true;
+        assert.equal(form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })), true, 'Confirmation allows the delete request');
+    }
+    assert.deepEqual(errors, [], 'No DOM runtime errors');
+    dom.window.close();
+    console.log('✓ Angebote löschen: Bestätigung, Abbrechen, CSRF und DELETE-Formular');
+    process.exit(0);
+}
+const root = document.querySelector(mode !== 'public' ? '.editor-layout' : '.public-shell');
+const state = window.Alpine.$data(root);
+if (mode === 'studio') {
+    assert.ok(document.querySelector('.editor-paper.design-studio'));
+    assert.ok(document.querySelector('.studio-cover-logo[src]'));
+    assert.ok(document.querySelector('.studio-cover-art[src]'));
+    assert.equal(state.coverStyle().backgroundImage, '', 'Studio cover uses its separate image');
+    const band = state.section.blocks.find(block => block.layout === 'band');
+    state.selectBlock(band);
+    await tick();
+    const colors = document.querySelectorAll('.editor-inspector input[type="color"]');
+    const ink = [...colors].find(input => input.getAttribute('@input')?.includes('text_color'));
+    ink.value = '#101010';
+    ink.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await tick();
+    assert.equal(band.text_color, '#101010', 'Text color control updates the selected block');
+    const layout = [...document.querySelectorAll(".editor-inspector select")].find(input => input.getAttribute("@change")?.includes("selectedBlock.layout"));
+    layout.value = 'panel';
+    layout.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await tick();
+    assert.equal(band.layout, 'panel');
+    state.selectSection(5);
+    await tick();
+    assert.equal(document.querySelectorAll('.editor-block tbody tr').length, 4);
+    await state.save();
+    assert.equal(calls[0].body.content.design, 'studio');
+    assert.equal(calls[0].body.content.sections[0].blocks[1].text_color, '#101010');
+    assert.ok(calls[0].body.content.cover.logo_asset_id);
+    assert.equal(state.dirty, false);
+    console.log('✓ Studio-Vorlage: Titelblatt, Farben, Layout, Preise und Speichern');
+} else if (mode === 'editor') {
+    assert.ok(document.querySelector('.tiptap[contenteditable="true"]'), 'Tiptap must initialize');
+    state.selectSection(1);
+    await tick();
+    assert.equal(document.querySelectorAll('.editor-block tbody tr').length, 4, 'Pricing table renders all items');
+    const block = state.section.blocks[0];
+    state.selectBlock(block);
+    await tick();
+    state.addItem();
+    await tick();
+    assert.equal(document.querySelectorAll('.price-item-settings').length, 5, 'Inspector reacts to new item');
+    state.selectSection(0);
+    await tick();
+    assert.ok(document.querySelector('.tiptap'), 'Tiptap remounts when switching sections');
+    const before = state.section.blocks.length;
+    document.querySelector('.editor-add button').click();
+    await tick();
+    assert.equal(state.section.blocks.length, before + 1, 'Add-text button is wired');
+    assert.equal(document.querySelectorAll('.tiptap').length, 2, 'New text block gets its own editor');
+    await state.save();
+    assert.equal(state.revision, 2);
+    assert.equal(calls[0].body.content.sections[1].blocks[0].items.length, 5, 'Autosave contains all changes');
+    assert.equal(state.dirty, false);
+    state.meta.title = 'Conflicting edit';
+    state.changed();
+    conflict = true;
+    await state.save();
+    await tick();
+    assert.equal(state.conflict, true);
+    assert.match(root.textContent, /Konflikt – bitte Stand neu laden/);
+    const count = calls.length;
+    await state.save();
+    assert.equal(calls.length, count, 'Conflict blocks further writes');
+    console.log('✓ Editor: Tiptap, section switching, adding prices/text, save payload and conflict handling');
+} else {
+    const optional = document.querySelector('input[aria-label="Leistung optional"]');
+    const accept = document.querySelector('.signature-form button.btn-primary');
+    assert.equal(accept.disabled, true, 'Consent required');
+    optional.checked = true;
+    optional.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await tick();
+    assert.equal(state.selection.selected.includes('optional'), true);
+    assert.equal(state.totals.periods.once.gross, 16660);
+    assert.match(root.textContent, /166,60/);
+    const consent = document.querySelector('.consent-label input');
+    consent.checked = true;
+    consent.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await tick();
+    assert.equal(accept.disabled, false);
+    assert.equal(calls[0].body.version, state.version, 'Selection carries published revision');
+    state.method = 'drawn';
+    await state.accept();
+    assert.match(state.error, /zeichnen/, 'Empty drawing cannot be submitted');
+    assert.equal(calls.length, 1);
+    console.log('✓ Kundenansicht: optional selection, server totals, consent and signature guard');
+}
+root.remove();
+await tick();
+assert.deepEqual(errors, [], 'No Alpine or DOM runtime errors');
+dom.window.close();

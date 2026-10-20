@@ -1,0 +1,9 @@
+@extends('layouts.app')
+@section('title','Kunden')
+@section('content')
+<div class="page-heading"><div><h1>Gute Beziehungen beginnen hier.</h1><p>Ihre Kunden und Ansprechpartner, an einem Ort.</p></div><a class="btn btn-primary" href="{{ route('customers.create') }}"><i data-lucide="plus"></i>Kunde anlegen</a></div>
+<section class="card"><form class="toolbar"><div class="search-field"><i data-lucide="search"></i><input name="q" value="{{ request('q') }}" placeholder="Unternehmen suchen …" aria-label="Kunden suchen"></div><button class="btn">Suchen</button></form><div class="table-wrap"><table><thead><tr><th>UNTERNEHMEN</th><th>ANSPRECHPARTNER</th><th>E-MAIL</th><th>ANGEBOTE</th><th></th></tr></thead><tbody>
+@forelse($customers as $customer)<tr><td><a class="row" href="{{ route('customers.edit',$customer) }}"><span class="avatar square">{{ mb_substr($customer->company,0,2) }}</span><strong>{{ $customer->company }}</strong></a></td><td>{{ $customer->contacts->first()?->name }}</td><td class="muted">{{ $customer->contacts->first()?->email }}</td><td>{{ $customer->proposals_count }}</td><td><div class="row"><a class="icon-btn" href="{{ route('proposals.create',['customer'=>$customer->id]) }}" title="Angebot erstellen"><i data-lucide="plus"></i></a><a class="icon-btn" href="{{ route('customers.edit',$customer) }}" title="Kunde bearbeiten"><i data-lucide="pencil"></i></a><form method="post" action="{{ route('customers.destroy',$customer) }}" data-confirm="Diesen Kunden löschen?">@csrf @method('DELETE')<button class="icon-btn" title="Kunde löschen"><i data-lucide="trash-2"></i></button></form></div></td></tr>
+@empty<tr><td colspan="5"><div class="empty"><i data-lucide="users"></i><h3>Noch keine Kunden angelegt.</h3><p>Beginnen Sie mit dem Unternehmen, für das Sie Ihr nächstes Angebot erstellen.</p></div></td></tr>@endforelse
+</tbody></table></div><div class="pagination-wrap">{{ $customers->links() }}</div></section>
+@endsection

@@ -1,0 +1,28 @@
+<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Model;
+class Proposal extends Model
+{
+    protected $guarded = [];
+    protected function casts(): array
+    {
+        return ['content' => 'array', 'selections' => 'array', 'revision' => 'integer', 'published_revision' => 'integer', 'expires_at' => 'datetime', 'published_expires_at' => 'datetime', 'published_at' => 'datetime', 'accepted_at' => 'datetime', 'archived_at' => 'datetime'];
+    }
+    public function customer() { return $this->belongsTo(Customer::class); }
+    public function owner() { return $this->belongsTo(User::class, 'user_id'); }
+    public function versions() { return $this->hasMany(ProposalVersion::class); }
+    public function publishedVersion() { return $this->belongsTo(ProposalVersion::class, 'published_version_id'); }
+    public function recipients() { return $this->hasMany(Recipient::class); }
+    public function events() { return $this->hasMany(ProposalEvent::class); }
+    public function signature() { return $this->hasOne(Signature::class); }
+    public function deliveries() { return $this->hasMany(Delivery::class); }
+    public function getDisplayCurrencyAttribute(): string { return $this->publishedVersion?->snapshot['currency'] ?? $this->currency; }
+    public function isExpired(): bool { return $this->status === 'open' && (bool) $this->published_expires_at?->isPast(); }
+    public function editable(): bool { return !in_array($this->status, ['accepted', 'declined']) && !$this->archived_at; }
+    public function getStatusLabelAttribute(): string
+    {
+        if ($this->archived_at) return 'Archiviert';
+        if ($this->isExpired()) return 'Abgelaufen';
+        return ['draft' => 'Entwurf', 'open' => 'Offen', 'accepted' => 'Angenommen', 'declined' => 'Abgelehnt'][$this->status] ?? $this->status;
+    }
+}

@@ -1,0 +1,6 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="csrf-token" content="{{ csrf_token() }}"><title>@yield('title','Anmelden') · proposals</title><link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">@vite(['resources/css/app.css','resources/js/app.js'])</head>
+<body class="auth-body"><aside class="auth-visual"><a class="wordmark" href="{{ route('login') }}"><span class="brand-symbol">p</span>proposals.</a><div><div class="eyebrow" style="color:#89b7a2">ANGEBOTE, DIE WEITERBRINGEN</div><h1>Der Anfang<br>einer guten<br>Zusammenarbeit.</h1><p>Erstellen, teilen und unterschreiben. Alles, was aus einer guten Idee einen neuen Auftrag macht.</p></div><div class="auth-quote small" style="color:#769e8b">Ihr Team. Ihre Marke. Ihre Angebote.</div></aside><main class="auth-form"><div class="auth-box">
+@if($errors->any())<div class="notice error" role="alert">{{ $errors->first() }}</div>@endif @if(session('status'))<div class="notice" role="status">{{ session('status') }}</div>@endif
+@yield('content')
+<div class="auth-footer">Mit Sorgfalt erstellt. Mit Vertrauen geteilt.</div>
+</div></main></body></html>

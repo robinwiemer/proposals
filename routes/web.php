@@ -1,0 +1,53 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\{DashboardController, ProposalController, PublicProposalController, LibraryController, CustomerController, ProductController, SettingsController, TeamController, AssetController};
+
+Route::middleware(['guest', 'private.response', 'throttle:20,1'])->group(function () {
+    Route::get('/einladung/{token}', [TeamController::class, 'showInvitation'])->name('invitation.show');
+    Route::post('/einladung/{token}', [TeamController::class, 'acceptInvitation'])->name('invitation.accept');
+});
+Route::prefix('/p/{token}')->middleware(['private.response', 'throttle:180,1'])->name('public.')->group(function () {
+    Route::get('/', [PublicProposalController::class, 'show'])->name('show');
+    Route::post('/auswahl', [PublicProposalController::class, 'select'])->name('select');
+    Route::post('/annehmen', [PublicProposalController::class, 'accept'])->middleware('throttle:10,1')->name('accept');
+    Route::post('/ablehnen', [PublicProposalController::class, 'decline'])->middleware('throttle:10,1')->name('decline');
+    Route::post('/ereignisse', [PublicProposalController::class, 'event'])->name('event');
+    Route::get('/pdf', [PublicProposalController::class, 'pdf'])->middleware('throttle:10,1')->name('pdf');
+    Route::get('/bilder/{asset}', [PublicProposalController::class, 'asset'])->name('asset');
+});
+Route::middleware(['auth', 'active', 'private.response'])->group(function () {
+    Route::get('/', DashboardController::class)->name('dashboard');
+    Route::resource('angebote', ProposalController::class)->parameters(['angebote' => 'proposal'])->names('proposals');
+    Route::post('/angebote/{proposal}/veroeffentlichen', [ProposalController::class, 'publish'])->name('proposals.publish');
+    Route::post('/angebote/{proposal}/empfaenger', [ProposalController::class, 'recipient'])->name('proposals.recipient');
+    Route::delete('/angebote/{proposal}/empfaenger/{recipient}', [ProposalController::class, 'revoke'])->name('proposals.revoke');
+    Route::post('/angebote/{proposal}/senden', [ProposalController::class, 'send'])->middleware('throttle:20,1')->name('proposals.send');
+    Route::post('/angebote/{proposal}/duplizieren', [ProposalController::class, 'duplicate'])->name('proposals.duplicate');
+    Route::post('/angebote/{proposal}/archivieren', [ProposalController::class, 'archive'])->name('proposals.archive');
+    Route::get('/angebote/{proposal}/vorschau', [ProposalController::class, 'preview'])->name('proposals.preview');
+    Route::post('/angebote/{proposal}/vorschau/auswahl', [ProposalController::class, 'previewPrice'])->name('proposals.preview-price');
+    Route::get('/angebote/{proposal}/pdf', [ProposalController::class, 'pdf'])->name('proposals.pdf');
+    Route::resource('kunden', CustomerController::class)->parameters(['kunden' => 'customer'])->names('customers')->except('show');
+    Route::resource('leistungen', ProductController::class)->parameters(['leistungen' => 'product'])->names('products')->except('show');
+    Route::get('/vorlagen', [LibraryController::class, 'index'])->name('templates.index');
+    Route::post('/vorlagen', [LibraryController::class, 'store'])->name('templates.store');
+    Route::get('/vorlagen/{template}/bearbeiten', [LibraryController::class, 'edit'])->name('templates.edit');
+    Route::put('/vorlagen/{template}', [LibraryController::class, 'update'])->name('templates.update');
+    Route::delete('/vorlagen/{template}', [LibraryController::class, 'destroy'])->name('templates.destroy');
+    Route::post('/vorlagen/{template}/duplizieren', [LibraryController::class, 'duplicate'])->name('templates.duplicate');
+    Route::post('/bausteine', [LibraryController::class, 'snippet'])->name('snippets.store');
+    Route::delete('/bausteine/{snippet}', [LibraryController::class, 'deleteSnippet'])->name('snippets.destroy');
+    Route::post('/bilder', [AssetController::class, 'store'])->name('assets.store');
+    Route::get('/bilder/{asset}', [AssetController::class, 'show'])->name('assets.show');
+    Route::get('/profil', [TeamController::class, 'profile'])->name('profile.edit');
+    Route::put('/profil', [TeamController::class, 'saveProfile'])->name('profile.update');
+    Route::middleware('admin')->group(function () {
+        Route::get('/einstellungen', [SettingsController::class, 'edit'])->name('settings.edit');
+        Route::put('/einstellungen', [SettingsController::class, 'update'])->name('settings.update');
+        Route::get('/team', [TeamController::class, 'index'])->name('team.index');
+        Route::post('/team/einladen', [TeamController::class, 'invite'])->name('team.invite');
+        Route::put('/team/{user}', [TeamController::class, 'update'])->name('team.update');
+        Route::delete('/team/einladungen/{invitation}', [TeamController::class, 'revoke'])->name('team.revoke');
+    });
+});

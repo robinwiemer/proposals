@@ -1,0 +1,5 @@
+@extends('layouts.app')
+@section('title','Mein Profil')
+@section('content')
+<div class="form-narrow"><div class="page-heading"><div><h1>Ihr Profil.</h1><p>{{ auth()->user()->email }}</p></div></div><form class="card" method="post" action="{{ route('profile.update') }}">@csrf @method('PUT')<div class="card-pad"><div class="field"><label>Name</label><input name="name" value="{{ old('name',auth()->user()->name) }}" required></div><div class="divider"></div><h3 class="mb">Passwort ändern</h3><p class="field-help mb">Leer lassen, wenn Sie Ihr bisheriges Passwort behalten möchten.</p><div class="field"><label>Bisheriges Passwort</label><input type="password" name="current_password" autocomplete="current-password"></div><div class="form-grid"><div class="field"><label>Neues Passwort</label><input type="password" name="password" minlength="12" autocomplete="new-password"></div><div class="field"><label>Neues Passwort wiederholen</label><input type="password" name="password_confirmation" minlength="12" autocomplete="new-password"></div></div></div><div class="form-actions"><button class="btn btn-primary">Profil speichern</button></div></form></div>
+@endsection

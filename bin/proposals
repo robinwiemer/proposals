@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+PROPOSALS_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$PROPOSALS_ROOT"
+
+if [[ -x /Applications/MAMP/bin/php/php8.2.0/bin/php ]]; then
+    export PATH="/Applications/MAMP/bin/php/php8.2.0/bin:$PATH"
+fi
+if [[ -x "$PROPOSALS_ROOT/.tools/node-v24.14.0-darwin-arm64/bin/node" ]]; then
+    export PATH="$PROPOSALS_ROOT/.tools/node-v24.14.0-darwin-arm64/bin:$PATH"
+fi
+command_name="${1:-help}"
+if [[ $# -gt 0 ]]; then shift; fi
+case "$command_name" in
+    artisan) exec php artisan "$@" ;;
+    npm) exec npm "$@" ;;
+    composer)
+        if command -v composer >/dev/null 2>&1; then exec composer "$@"; fi
+        exec php /Applications/MAMP/bin/php/composer "$@"
+        ;;
+    dev)
+        commands=("php artisan queue:work --sleep=1 --tries=3 --timeout=60" "php artisan schedule:work")
+        names="queue,scheduler"
+        if [[ "${1:-}" == "--assets" ]]; then commands+=("npm run dev"); names="$names,vite"; fi
+        exec node node_modules/concurrently/dist/bin/concurrently.js --kill-others --names "$names" "${commands[@]}"
+        ;;
+    check)
+        php artisan test --compact
+        node tests/Frontend/dom.mjs
+        npm run build
+        ;;
+    help|*)
+        cat <<'HELP'
+proposals – lokale Entwicklung
+
+  bin/proposals artisan …       Laravel-Befehle (mit MAMP PHP, falls vorhanden)
+  bin/proposals npm …           npm mit der lokalen Node-Laufzeit
+  bin/proposals composer …      Composer
+  bin/proposals dev             Versandwarteschlange und Scheduler
+  bin/proposals dev --assets    Zusätzlich Vite mit automatischem Neuladen
+  bin/proposals check           PHP-Tests, JavaScript-DOM-Prüfung, Asset-Build
+
+Die Website wird von MAMP unter http://proposals:8888 ausgeliefert.
+HELP
+        ;;
+esac
