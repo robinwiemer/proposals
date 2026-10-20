@@ -9,12 +9,24 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 const fixtures = resolve('storage/app/test-fixtures');
 const mode = process.argv[2];
 if (!mode) {
+    const { lineAmounts, totalsByPeriod } = await import('../../resources/js/pricing.js');
+    const pricingFixture = JSON.parse(await readFile(fixtures + '/table-totals.json', 'utf8'));
+    pricingFixture.blocks.forEach((block, index) => {
+        const lines = block.items.map(item => {
+            const amounts = lineAmounts(item);
+            const server = pricingFixture.totals.lines[item.id];
+            for (const key of ['net', 'tax', 'gross']) assert.equal(amounts[key], server[key], `${item.id}: ${key} agrees with server rounding`);
+            return { ...amounts, billing: item.billing, included: item.kind === 'fixed' || !!item.selected };
+        });
+        assert.deepEqual(totalsByPeriod(lines), pricingFixture.tableTotals[index]);
+    });
+    console.log('✓ Preistabellen: Server-/Editor-Summen, Dezimalmengen, Rabatte und Abrechnungsintervalle');
     await build({
         entryPoints: ['resources/js/app.js'], bundle: true, splitting: true,
         format: 'esm', platform: 'browser', target: 'es2022',
         outdir: fixtures + '/js', logLevel: 'silent',
     });
-    for (const page of ['editor', 'public', 'studio', 'delete']) {
+    for (const page of ['editor', 'public', 'studio', 'delete', 'template-editor', 'template-preview']) {
         execFileSync(process.execPath, [import.meta.filename, page], { stdio: 'inherit' });
     }
     process.exit(0);
@@ -40,7 +52,8 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 60));
 const calls = [];
 let conflict = false;
 let initialTotals;
-if (mode === 'public') {
+const isDocument = ['public', 'template-preview'].includes(mode);
+if (isDocument) {
     const config = document.getElementById('document-config');
     const data = JSON.parse(config.textContent);
     data.track = false;
@@ -51,7 +64,7 @@ globalThis.fetch = async (url, options) => {
     const body = JSON.parse(options.body);
     calls.push({ url, body });
     let result;
-    if (mode !== 'public') {
+    if (!isDocument) {
         result = conflict ? { message: 'Speicherkonflikt' } : { revision: body.revision + 1, saved_at: '12:00:00' };
     } else {
         result = structuredClone(initialTotals);
@@ -86,9 +99,51 @@ if (mode === 'delete') {
     console.log('✓ Angebote löschen: Bestätigung, Abbrechen, CSRF und DELETE-Formular');
     process.exit(0);
 }
-const root = document.querySelector(mode !== 'public' ? '.editor-layout' : '.public-shell');
+const root = document.querySelector(isDocument ? '.public-shell' : '.editor-layout');
 const state = window.Alpine.$data(root);
-if (mode === 'studio') {
+if (mode === 'template-editor') {
+    assert.match(state.previewUrl, /\/vorlagen\/\d+\/vorschau$/);
+    const preview = document.querySelector('.editor-toolbar button[\\@click="preview()"]');
+    assert.ok(preview, 'Template editor offers a preview action');
+    state.previewUrl = '#template-preview';
+    state.meta.name = 'Aktueller Vorlagenstand';
+    state.changed();
+    preview.click();
+    await tick();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].body.name, 'Aktueller Vorlagenstand');
+    assert.match(calls[0].url, /\/vorlagen\/\d+$/);
+    assert.equal(state.dirty, false, 'Preview saves pending edits');
+    assert.equal(window.location.hash, '#template-preview');
+    window.location.hash = '';
+    conflict = true;
+    state.meta.name = 'Konflikt';
+    state.changed();
+    preview.click();
+    await tick();
+    assert.equal(state.conflict, true);
+    assert.equal(window.location.hash, '', 'Failed save prevents navigating to stale preview');
+    assert.equal(preview.disabled, true);
+    console.log('✓ Vorlageneditor: Vorschau, Speichern vor dem Öffnen und Konfliktschutz');
+} else if (mode === 'template-preview') {
+    assert.equal(state.track, false);
+    assert.equal(state.canSign, false);
+    assert.equal(state.acceptUrl, null);
+    assert.equal(document.querySelector('.signature-form'), null);
+    assert.equal(calls.length, 0, 'Opening a preview sends no tracking events');
+    const optional = document.querySelector('input[aria-label="Leistung optional"]');
+    assert.equal(optional.disabled, false);
+    optional.checked = true;
+    optional.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await tick();
+    assert.match(calls[0].url, /\/vorlagen\/\d+\/vorschau\/auswahl$/);
+    assert.equal(state.totals.periods.once.gross, 16660);
+    assert.match(root.textContent, /166,60/);
+    assert.match(document.querySelector('[data-pricing-totals] .table-total-gross').textContent, /166,60/);
+    assert.match(document.querySelector('.preview-banner a').href, /\/vorlagen\/\d+\/bearbeiten$/);
+    assert.equal(calls.length, 1);
+    console.log('✓ Vorlagenvorschau: interaktive Preise, Rücklink, ohne Tracking und Unterschrift');
+} else if (mode === 'studio') {
     assert.ok(document.querySelector('.editor-paper.design-studio'));
     assert.ok(document.querySelector('.studio-cover-logo[src]'));
     assert.ok(document.querySelector('.studio-cover-art[src]'));
@@ -121,7 +176,15 @@ if (mode === 'studio') {
     state.selectSection(1);
     await tick();
     assert.equal(document.querySelectorAll('.editor-block tbody tr').length, 4, 'Pricing table renders all items');
+    const tableSummary = document.querySelector('[data-pricing-totals]');
+    assert.equal(tableSummary.querySelectorAll('.table-total-period').length, 3, 'Billing periods stay separate');
+    assert.match(tableSummary.textContent, /Nettosumme/);
+    assert.match(tableSummary.querySelector('.table-total-gross').textContent, /119,00/);
     const block = state.section.blocks[0];
+    block.items[0].quantity = '1.5';
+    state.changed();
+    await tick();
+    assert.match(tableSummary.querySelector('.table-total-gross').textContent, /178,50/, 'Table totals react to fractional quantities');
     state.selectBlock(block);
     await tick();
     state.addItem();

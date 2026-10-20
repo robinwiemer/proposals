@@ -1,6 +1,6 @@
 <?php
 namespace App\Services;
-use App\Models\{Asset, Proposal, Recipient};
+use App\Models\{Asset, Proposal, Recipient, Setting, Template};
 use Illuminate\Support\Facades\Storage;
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -14,14 +14,37 @@ class DocumentRenderer
         $selection = $signature?->selections ?? (($published || $recipient) ? $proposal->selections : null) ?? [];
         $totals = app(Pricing::class)->calculate($snapshot['content'], $selection);
         if ($signature) $totals['periods'] = $signature->totals;
+        $images = $this->images($snapshot, $recipient, $pdf);
+        $isPublished = ($published || $recipient || $proposal->status === 'accepted') && (bool) $proposal->published_version_id;
+        return compact('proposal', 'recipient', 'snapshot', 'signature', 'totals', 'images', 'pdf', 'isPublished');
+    }
+    public function templateData(Template $template): array
+    {
+        $brand = Setting::current();
+        $customer = ['company' => 'Beispielkunde', 'address' => "Musterstraße 1\n12345 Musterstadt"];
+        $snapshot = [
+            'title' => $template->name, 'number' => 'VORLAGEN-VORSCHAU', 'currency' => $brand['currency'],
+            'customer' => $customer, 'brand' => $brand, 'owner' => $brand['sender_name'], 'expires_at' => null,
+            'content' => app(DocumentContent::class)->merge($template->content, [
+                '{{kunde}}' => $customer['company'], '{{kontakt}}' => 'Alex Beispiel',
+                '{{angebot}}' => $template->name, '{{absender}}' => $brand['sender_name'] ?: $brand['company'],
+            ]),
+        ];
+        return [
+            'template' => $template, 'proposal' => null, 'recipient' => null, 'snapshot' => $snapshot,
+            'signature' => null, 'totals' => app(Pricing::class)->calculate($snapshot['content']),
+            'images' => $this->images($snapshot), 'pdf' => false, 'isPublished' => false,
+        ];
+    }
+    private function images(array $snapshot, ?Recipient $recipient = null, bool $pdf = false): array
+    {
         $images = [];
         foreach (Asset::whereIn('id', app(DocumentContent::class)->assetIds($snapshot))->get() as $asset) {
             $images[$asset->id] = $pdf
                 ? 'file://'.Storage::disk('local')->path($asset->path)
                 : ($recipient ? route('public.asset', [$recipient->token, $asset->id]) : route('assets.show', $asset));
         }
-        $isPublished = ($published || $recipient || $proposal->status === 'accepted') && (bool) $proposal->published_version_id;
-        return compact('proposal', 'recipient', 'snapshot', 'signature', 'totals', 'images', 'pdf', 'isPublished');
+        return $images;
     }
     public function view(Proposal $proposal, ?Recipient $recipient = null, bool $published = false)
     {

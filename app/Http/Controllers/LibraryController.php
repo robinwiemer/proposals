@@ -2,7 +2,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{Template, Product, ContentSnippet};
-use App\Services\{DocumentContent, Pricing};
+use App\Services\{DocumentContent, DocumentRenderer, Pricing};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -21,6 +21,15 @@ class LibraryController extends Controller
     public function edit(Template $template)
     {
         return view('editor', ['record' => $template, 'kind' => 'template', 'products' => Product::all(), 'snippets' => ContentSnippet::all(), 'users' => collect()]);
+    }
+    public function preview(Template $template, DocumentRenderer $renderer)
+    {
+        return view('public.document', $renderer->templateData($template));
+    }
+    public function previewPrice(Request $request, Template $template, Pricing $pricing)
+    {
+        $data = $request->validate(['selection' => 'present|array']);
+        return response()->json($pricing->calculate($template->content, $data['selection']));
     }
     public function update(Request $request, Template $template, DocumentContent $documents, Pricing $pricing)
     {

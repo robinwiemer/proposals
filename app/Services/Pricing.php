@@ -57,6 +57,20 @@ class Pricing
         return ['periods' => $totals, 'lines' => $lines, 'selection' => ['selected' => $chosen, 'quantities' => $normalizedQuantities]];
     }
 
+    public static function tableTotals(array $block, array $calculated): array
+    {
+        $periods = [];
+        foreach ($block['items'] as $item) {
+            $line = $calculated['lines'][$item['id']];
+            $periods[$line['billing']] ??= ['net' => 0, 'tax' => 0, 'gross' => 0];
+            if ($line['included']) {
+                foreach (['net', 'tax', 'gross'] as $key) $periods[$line['billing']][$key] += $line[$key];
+            }
+        }
+        if (!$periods) $periods['once'] = ['net' => 0, 'tax' => 0, 'gross' => 0];
+        return array_replace(array_intersect_key(array_flip(['once', 'month', 'year']), $periods), $periods);
+    }
+
     public static function format(int $cents, string $currency = 'EUR'): string
     {
         return number_format($cents / 100, 2, ',', '.').' '.(['EUR' => '€', 'USD' => '$', 'GBP' => '£', 'CHF' => 'CHF'][$currency] ?? $currency);

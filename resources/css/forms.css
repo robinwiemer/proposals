@@ -1,3 +1,8 @@
+/* Reserve space for the search icon after the shared input padding. */
+.search-field input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]) {
+    padding-left: 38px;
+}
+
 /* Keep native select behavior while matching the surrounding form controls. */
 select:not([multiple]):is(:not([size]), [size="1"]) {
     -webkit-appearance: none;
@@ -54,3 +59,11 @@ select option:disabled {
         padding-right: 8px;
     }
 }
+
+/* Per-table prices inherit document ink, including colored studio sections. */
+.table-totals { width: 100%; max-width: 320px; font-size: 12px; }
+.table-total-period { padding: 12px 0; border-top: 1px solid var(--line); }
+.table-total-label { margin: 0 0 8px; font-weight: 600; }
+.table-total-row { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.table-total-row > :last-child { white-space: nowrap; text-align: right; }
+.table-total-gross { margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line); font-weight: 700; font-size: 14px; }

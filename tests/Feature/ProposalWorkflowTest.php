@@ -70,6 +70,46 @@ class ProposalWorkflowTest extends TestCase
         $this->assertSame(18000,$totals['periods']['once']['net']);
         $this->assertSame(3420,$totals['periods']['once']['tax']);
     }
+    public function test_price_tables_have_independent_totals_with_selected_items_and_billing_periods(): void
+    {
+        $content = $this->content();
+        $extra = ['id' => 'second-table', 'type' => 'pricing', 'title' => 'Zusatzleistungen', 'items' => [
+            $this->item('small', ['unit_price' => '0.10', 'quantity' => '3', 'tax_rate' => '7']),
+            $this->item('fraction', ['unit_price' => '10.05', 'quantity' => '0.5', 'kind' => 'optional']),
+            $this->item('percent', ['unit_price' => '19.99', 'discount_value' => '12.5', 'billing' => 'month']),
+            $this->item('fixed', ['unit_price' => '0.05', 'quantity' => '0.5', 'discount_type' => 'fixed', 'discount_value' => '0.01', 'billing' => 'year']),
+        ]];
+        $empty = ['id' => 'empty-table', 'type' => 'pricing', 'items' => []];
+        $content['sections'][1]['blocks'][] = $extra;
+        $content['sections'][1]['blocks'][] = $empty;
+        $pricing = app(Pricing::class);
+        $totals = $pricing->calculate($content);
+        $this->assertSame(['net' => 10000, 'tax' => 1900, 'gross' => 11900], Pricing::tableTotals($content['sections'][1]['blocks'][0], $totals)['once']);
+        $this->assertSame(['net' => 30, 'tax' => 2, 'gross' => 32], Pricing::tableTotals($extra, $totals)['once']);
+        $this->assertSame(['once', 'month', 'year'], array_keys(Pricing::tableTotals($extra, $totals)));
+        $this->assertSame(['once' => ['net' => 0, 'tax' => 0, 'gross' => 0]], Pricing::tableTotals($empty, $totals));
+        $selected = $pricing->calculate($content, ['selected' => ['fraction']]);
+        $this->assertSame(['net' => 533, 'tax' => 98, 'gross' => 631], Pricing::tableTotals($extra, $selected)['once']);
+
+        $this->proposal->update(['content' => $content]);
+        [$version, $recipient] = $this->publish();
+        $this->get($recipient->link())->assertOk()->assertSee('data-pricing-totals="second-table"', false)
+            ->assertSee('Nettosumme')->assertSee('Steuer')->assertSee('Bruttosumme');
+        $this->postJson(route('public.accept', $recipient->token), $this->acceptance($version->id, ['selected' => ['fraction']]))->assertOk();
+        $data = app(DocumentRenderer::class)->data($this->proposal->fresh(), $recipient, true);
+        $this->assertSame(631, Pricing::tableTotals($extra, $data['totals'])['once']['gross']);
+        $html = view('pdf.document', $data)->render();
+        $this->assertSame(3, substr_count($html, 'aria-label="Summen dieser Preistabelle"'));
+        $this->assertStringContainsString('6,31 €', $html);
+
+        $directory = storage_path('app/test-fixtures');
+        if (!is_dir($directory)) mkdir($directory, 0775, true);
+        file_put_contents($directory.'/table-totals.pdf', app(DocumentRenderer::class)->pdf($this->proposal->fresh())->getOriginalContent());
+        file_put_contents($directory.'/table-totals.json', json_encode([
+            'blocks' => $content['sections'][1]['blocks'], 'totals' => $totals,
+            'tableTotals' => array_map(fn ($block) => Pricing::tableTotals($block, $totals), $content['sections'][1]['blocks']),
+        ], JSON_THROW_ON_ERROR));
+    }
     public function test_required_packages_are_checked_at_acceptance(): void
     {
         $content=$this->content();

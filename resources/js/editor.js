@@ -1,6 +1,7 @@
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Sortable from 'sortablejs';
+import { billingLabels, lineAmounts, totalsByPeriod } from './pricing.js';
 
 const uuid = () => globalThis.crypto?.randomUUID?.() || 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,12);
 const clone = object => JSON.parse(JSON.stringify(object));
@@ -90,8 +91,14 @@ export function editorComponent() {
         imageUrl(id) {return id?'/bilder/'+id:'';},
         coverStyle() {return {'--cover-color':this.content.cover.color,backgroundImage:this.content.design!=='studio'&&this.content.cover.asset_id?'linear-gradient(#00000030,#00000050),url('+this.imageUrl(this.content.cover.asset_id)+')':''};},
         blockLabel(type) {return blockLabels[type]||type;},
-        money(value) {return new Intl.NumberFormat('de-DE',{style:'currency',currency:this.meta.currency||'EUR'}).format(value);},
-        itemValue(item) {let value=Number(item.unit_price)*Number(item.quantity);return Math.max(0,item.discount_type==='fixed'?value-Number(item.discount_value):value*(1-Number(item.discount_value)/100));},
+        money(value) {return new Intl.NumberFormat('de-DE',{style:'currency',currency:this.meta.currency||this.defaultCurrency||'EUR'}).format(value);},
+        billingLabels,
+        itemValue(item) {return lineAmounts(item).net / 100;},
+        tableTotals(block) {
+            return totalsByPeriod(block.items.map(item => ({
+                ...lineAmounts(item), billing: item.billing, included: item.kind === 'fixed' || !!item.selected,
+            })));
+        },
         addItem(product=null) {
             if(this.selectedBlock?.type!=='pricing')return;
             this.selectedBlock.items.push({id:uuid(),name:product?.name||'Neue Leistung',description:product?.description||'',unit_price:String(product?.unit_price||'0.00'),quantity:'1',tax_rate:String(product?.tax_rate??this.defaultTax),billing:product?.billing||'once',kind:'fixed',selected:false,editable_quantity:false,discount_type:'percent',discount_value:'0'});

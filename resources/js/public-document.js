@@ -1,3 +1,5 @@
+import { totalsByPeriod } from './pricing.js';
+
 const eventId=()=>crypto.randomUUID?.()||'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
 export function publicDocument() {
     let timer,observer,lastTick=Date.now(),activeSection=null,canvas,context,drawing=false,lastPoint=null,changeNumber=0,inFlight=false;
@@ -20,6 +22,7 @@ export function publicDocument() {
         },
         destroy(){clearInterval(timer);observer?.disconnect();},
         money(cents){return new Intl.NumberFormat('de-DE',{style:'currency',currency:this.currency}).format(cents/100);},
+        tableTotals(blockId){return totalsByPeriod(Object.values(this.totals.lines).filter(line=>line.block_id===blockId));},
         async trackEvent(type,extra={}){try{await window.proposalsRequest(this.eventUrl,{id:eventId(),type,version:this.version,...extra});}catch{/* Tracking never interrupts the document. */}},
         toggle(id,checked,blockId,kind) {
             if(!this.interactive)return;

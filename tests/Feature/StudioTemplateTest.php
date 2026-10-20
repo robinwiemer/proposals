@@ -40,6 +40,11 @@ class StudioTemplateTest extends TestCase
         $this->assertSame('band', $template->fresh()->content['sections'][0]['blocks'][1]['layout']);
         $this->get(route('templates.edit', $template))->assertOk()->assertSee('Textfarbe');
         $this->get(route('templates.index'))->assertOk()->assertSee($template->name);
+        $this->get(route('templates.preview', $template))->assertOk()
+            ->assertSee('design-studio')->assertSee('studio-cover-art')->assertSee('studio-cover-logo')
+            ->assertSee('Dein neuer Sound')->assertSee('Beispielkunde')
+            ->assertSee(route('assets.show', $content['cover']['logo_asset_id']));
+        $this->assertDatabaseCount('proposals', 0);
 
         $customer = Customer::create(['company' => 'Neuer Künstler', 'address' => 'Studiostraße 1']);
         $customer->contacts()->create(['name' => 'Alex Beispiel', 'email' => 'alex@example.test']);

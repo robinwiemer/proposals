@@ -1,13 +1,14 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>{{ $snapshot['title'] }} · {{ $snapshot['brand']['company'] }}</title><link rel="icon" href="{{ asset('favicon.svg') }}">@vite(['resources/css/app.css','resources/js/app.js'])</head>
 @php
-$canSign = $recipient && $recipient->is_signer && $proposal->status==='open';
+$isTemplatePreview = isset($template);
+$canSign = $recipient && $recipient->is_signer && $proposal?->status==='open';
 $choices = [];
 foreach($snapshot['content']['sections'] as $section) foreach($section['blocks'] as $block) if($block['type']==='pricing') $choices[$block['id']]=collect($block['items'])->where('kind','choice')->pluck('id')->all();
 $publicConfig = [
     'currency'=>$snapshot['currency'],'totals'=>$totals,'selection'=>$totals['selection'],'choices'=>$choices,
-    'version'=>$proposal->published_version_id,'canSign'=>(bool)$canSign,'interactive'=>(bool)($canSign || (!$recipient && $proposal->status!=='accepted')),
+    'version'=>$proposal?->published_version_id,'canSign'=>(bool)$canSign,'interactive'=>(bool)($canSign || (!$recipient && $proposal?->status!=='accepted')),
     'track'=>(bool)($recipient && !auth()->check()),'recipientName'=>$recipient?->name,
-    'selectionUrl'=>$recipient?route('public.select',$recipient->token):route('proposals.preview-price',[$proposal,'published'=>$isPublished?1:0]),
+    'selectionUrl'=>$recipient?route('public.select',$recipient->token):($isTemplatePreview?route('templates.preview-price',$template):route('proposals.preview-price',[$proposal,'published'=>$isPublished?1:0])),
     'eventUrl'=>$recipient?route('public.event',$recipient->token):null,
     'acceptUrl'=>$recipient?route('public.accept',$recipient->token):null,
     'declineUrl'=>$recipient?route('public.decline',$recipient->token):null,
@@ -16,7 +17,7 @@ $cover=$snapshot['content']['cover'];
 @endphp
 <body class="public-body" style="--green:{{ $snapshot['brand']['color'] }};--green-dark:{{ $snapshot['brand']['color'] }}">
 <script type="application/json" id="document-config">@json($publicConfig)</script>
-@if(!$recipient)<div class="preview-banner">Interne Vorschau · ohne Tracking und ohne Unterschrift <a href="{{ route('proposals.show',$proposal) }}" style="font-weight:600;margin-left:15px">Zurück zum Angebot →</a></div>@endif
+@if(!$recipient)<div class="preview-banner">{{ $isTemplatePreview?'Vorlagenvorschau · mit Beispieldaten':'Interne Vorschau · ohne Tracking und ohne Unterschrift' }} <a href="{{ $isTemplatePreview?route('templates.edit',$template):route('proposals.show',$proposal) }}" style="font-weight:600;margin-left:15px">{{ $isTemplatePreview?'Zurück zur Vorlage':'Zurück zum Angebot' }} →</a></div>@endif
 <div class="public-shell" x-data="publicDocument">
     <aside class="document-sidebar">
         <div class="company-name">@if(!empty($images[$snapshot['brand']['logo'] ?? '']))<img src="{{ $images[$snapshot['brand']['logo']] }}" alt="{{ $snapshot['brand']['company'] }}" style="max-width:160px;max-height:55px">@else{{ $snapshot['brand']['company'] }}@endif</div>
@@ -24,7 +25,7 @@ $cover=$snapshot['content']['cover'];
         <div class="sidebar-bottom"><div class="divider"></div><p class="small muted">{{ $snapshot['number'] }}</p><p class="small muted" style="margin-top:6px">Für {{ $snapshot['customer']['company'] }}</p>@if($snapshot['expires_at'])<p class="field-help">Gültig bis {{ \Carbon\Carbon::parse($snapshot['expires_at'])->format('d.m.Y') }}</p>@endif</div>
     </aside>
     <main class="document-main" style="{{ $snapshot['brand']['font']==='Georgia'?'font-family:Georgia,serif':'' }}">
-        @if($signature)<div class="public-status"><strong>Vielen Dank für Ihr Vertrauen.</strong><br>Angenommen von {{ $signature->name }} am {{ $signature->signed_at->format('d.m.Y · H:i') }}.</div>@elseif($proposal->status==='declined')<div class="notice">Dieses Angebot wurde abgelehnt.</div>@endif
+        @if($signature)<div class="public-status"><strong>Vielen Dank für Ihr Vertrauen.</strong><br>Angenommen von {{ $signature->name }} am {{ $signature->signed_at->format('d.m.Y · H:i') }}.</div>@elseif($proposal?->status==='declined')<div class="notice">Dieses Angebot wurde abgelehnt.</div>@endif
         <div class="notice error" x-show="error" x-cloak role="alert" style="position:sticky;top:10px;z-index:30"><span x-text="error"></span></div>
         <div class="document-sheet {{ ($snapshot['content']['design']??'standard')==='studio'?'design-studio':'' }}">
             <header class="document-cover" id="cover" style="--cover-color:{{ $cover['color'] }};{{ ($snapshot['content']['design']??'standard')!=='studio' && !empty($images[$cover['asset_id']??''])?'background-image:linear-gradient(#00000030,#00000055),url('.$images[$cover['asset_id']].')':'' }}">@if(($snapshot['content']['design']??'standard')==='studio' && !empty($images[$cover['asset_id']??'']))<img class="studio-cover-art" src="{{ $images[$cover['asset_id']] }}" alt="">@endif
@@ -57,6 +58,7 @@ $cover=$snapshot['content']['cover'];
                     </tr>
                     @endforeach
                     </tbody></table></div>
+                    @include('public.pricing-totals')
                     @if(!($block['required_choice']??false) && count($choices[$block['id']]??[]))
                     <button type="button" class="btn-link" style="margin-top:12px" x-show="interactive" :disabled="submitting" @click="toggle('',false,@js($block['id']),'choice')">Paketauswahl zurücksetzen</button>
                     @endif
@@ -80,7 +82,7 @@ $cover=$snapshot['content']['cover'];
                                 <p class="field-help" style="margin-top:13px">Mit der Annahme werden Dokumentstand, Auswahl, Zeitpunkt und technische Nachweisdaten gespeichert. Sie können anschließend eine Kopie herunterladen.</p>
                             </form>
                         @elseif(!$recipient)<div class="notice info" style="margin-top:20px;margin-bottom:0">In der Vorschau können Sie Preise ausprobieren. Unterzeichnen kann ausschließlich der benannte Empfänger über seinen persönlichen Link.</div>
-                        @elseif($proposal->status==='declined')<p class="small muted">Dieses Angebot wurde abgelehnt.</p>
+                        @elseif($proposal?->status==='declined')<p class="small muted">Dieses Angebot wurde abgelehnt.</p>
                         @else<p class="small muted" style="margin-top:20px">Sie haben Lesezugriff. Die Annahme erfolgt durch den benannten Unterzeichner.</p>@endif
                     </div>
                     @endif
@@ -90,9 +92,9 @@ $cover=$snapshot['content']['cover'];
             @endforeach
             <div class="doc-actionbar"><span class="small muted">{{ $snapshot['number'] }}</span><div class="row wrap">
                 @if($canSign)<button class="btn-link" style="font-size:11px;color:#9c8f86" @click="declineOpen=true">Angebot ablehnen</button>@endif
-                @if(!$recipient || $snapshot['brand']['pdf_enabled'])<a class="btn btn-sm" href="{{ $recipient?route('public.pdf',$recipient->token):route('proposals.pdf',$proposal) }}"><i data-lucide="download"></i>PDF herunterladen</a>@endif
+                @if(!$isTemplatePreview && (!$recipient || $snapshot['brand']['pdf_enabled']))<a class="btn btn-sm" href="{{ $recipient?route('public.pdf',$recipient->token):route('proposals.pdf',$proposal) }}"><i data-lucide="download"></i>PDF herunterladen</a>@endif
             </div></div>
-        </div><footer class="public-footer">{{ $snapshot['brand']['company'] }} · Für {{ $snapshot['customer']['company'] }}<br>Beim Lesen werden Aufrufe und aktive Betrachtungszeiten erfasst.</footer>
+        </div><footer class="public-footer">{{ $snapshot['brand']['company'] }} · Für {{ $snapshot['customer']['company'] }}<br>@if($recipient)Beim Lesen werden Aufrufe und aktive Betrachtungszeiten erfasst.@elseIn dieser Vorschau werden keine Aufrufe erfasst.@endif</footer>
     </main>
     @if($canSign)<div class="modal-overlay" x-show="declineOpen" x-cloak @click.self="declineOpen=false"><form class="modal" @submit.prevent="decline()"><h2>Angebot ablehnen?</h2><p>Wenn Sie das Angebot ablehnen, kann es anschließend nicht mehr unterschrieben werden. Teilen Sie uns gerne mit, was wir verbessern können.</p><div class="field"><label>Ihre Rückmeldung (optional)</label><textarea x-model="reason" maxlength="2000"></textarea></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn" @click="declineOpen=false">Zurück</button><button class="btn btn-danger" :disabled="submitting">Angebot ablehnen</button></div></form></div>@endif
 </div></body></html>
