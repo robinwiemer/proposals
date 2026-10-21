@@ -4,6 +4,7 @@ use App\Models\{Invitation, User};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB, Mail};
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class TeamController extends Controller
@@ -70,12 +71,36 @@ class TeamController extends Controller
     public function profile() { return view('profile'); }
     public function saveProfile(Request $request)
     {
-        $data = $request->validate(['name' => 'required|string|max:150', 'current_password' => 'required_with:password|nullable|current_password', 'password' => ['nullable', 'confirmed', Password::min(12)]]);
-        $request->user()->update(['name' => $data['name']]);
-        if (!empty($data['password'])) {
-            $request->user()->update(['password' => $data['password'], 'remember_token' => Str::random(60)]);
-            DB::table('sessions')->where('user_id', $request->user()->id)->where('id', '!=', $request->session()->getId())->delete();
+        $user = $request->user();
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => strtolower(trim($request->input('email')))]);
         }
+        $emailChanged = $request->input('email') !== $user->email;
+        $data = $request->validate([
+            'name' => 'required|string|max:150',
+            'email' => ['required', 'email', 'max:250', Rule::unique('users', 'email')->ignore($user)],
+            'current_password' => [Rule::requiredIf($emailChanged || $request->filled('password')), 'nullable', 'current_password'],
+            'password' => ['nullable', 'confirmed', Password::min(12)],
+        ], [
+            'email.unique' => 'Diese E-Mail-Adresse wird bereits von einem anderen Konto verwendet.',
+            'current_password.required' => 'Bitte bestätigen Sie die Änderung der E-Mail-Adresse oder des Passworts mit Ihrem bisherigen Passwort.',
+        ]);
+
+        DB::transaction(function () use ($request, $user, $data, $emailChanged) {
+            if ($emailChanged) {
+                app('auth.password.broker')->deleteToken($user);
+                $user->email_verified_at = null;
+            }
+            $user->fill(['name' => $data['name'], 'email' => $data['email']]);
+            if (!empty($data['password'])) {
+                $user->password = $data['password'];
+            }
+            if ($emailChanged || !empty($data['password'])) {
+                $user->remember_token = Str::random(60);
+                DB::table('sessions')->where('user_id', $user->id)->where('id', '!=', $request->session()->getId())->delete();
+            }
+            $user->save();
+        });
         return back()->with('success', 'Profil gespeichert.');
     }
 }
