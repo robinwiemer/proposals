@@ -26,7 +26,7 @@ if (!mode) {
         format: 'esm', platform: 'browser', target: 'es2022',
         outdir: fixtures + '/js', logLevel: 'silent',
     });
-    for (const page of ['editor', 'public', 'studio', 'delete', 'template-editor', 'template-preview']) {
+    for (const page of ['settings', 'editor', 'public', 'public-scroll', 'public-deep-link', 'public-invalid-hash', 'studio', 'delete', 'template-editor', 'template-preview']) {
         execFileSync(process.execPath, [import.meta.filename, page], { stdio: 'inherit' });
     }
     process.exit(0);
@@ -35,15 +35,18 @@ if (!mode) {
 const errors = [];
 const virtualConsole = new VirtualConsole();
 virtualConsole.on('jsdomError', error => errors.push(error.message));
-const fixture = mode === 'studio' ? 'michael-paul/editor' : mode;
+const fixture = mode === 'studio' ? 'michael-paul/editor' : ['public-deep-link', 'public-invalid-hash'].includes(mode) ? 'public' : mode;
+const initialHash = mode === 'public-deep-link' ? '#acceptance' : mode === 'public-invalid-hash' ? '#%E0%A4%A' : '';
 const dom = new JSDOM(await readFile(`${fixtures}/${fixture}.html`, 'utf8'), {
-    url: 'http://proposals:8888', pretendToBeVisual: true, virtualConsole,
+    url: 'http://proposals:8888/' + initialHash, pretendToBeVisual: true, virtualConsole,
 });
 const { window } = dom;
 for (const key of ['window', 'document', 'navigator', 'MutationObserver', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLSelectElement', 'Node', 'CustomEvent', 'DOMParser', 'ShadowRoot', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
     Object.defineProperty(globalThis, key, { value: window[key], configurable: true, writable: true });
 }
 globalThis.confirm = () => true;
+const scrolledPanels = [];
+window.HTMLElement.prototype.scrollIntoView = function () { scrolledPanels.push(this.id); };
 window.HTMLCanvasElement.prototype.getContext = () => ({
     beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, clearRect() {},
 });
@@ -52,7 +55,7 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 60));
 const calls = [];
 let conflict = false;
 let initialTotals;
-const isDocument = ['public', 'template-preview'].includes(mode);
+const isDocument = mode.startsWith('public') || mode === 'template-preview';
 if (isDocument) {
     const config = document.getElementById('document-config');
     const data = JSON.parse(config.textContent);
@@ -78,6 +81,46 @@ globalThis.fetch = async (url, options) => {
 
 await import(pathToFileURL(`${fixtures}/js/app.js`).href);
 await tick();
+if (mode === 'settings') {
+    const form = document.querySelector('form.stack');
+    const preview = document.querySelector('.menu-preview');
+    const font = document.getElementById('menu-font');
+    font.value = 'Roboto Condensed';
+    font.dispatchEvent(new window.Event('change', { bubbles:true }));
+    await tick();
+    assert.equal(preview.style.getPropertyValue('--menu-font'), '"Roboto Condensed",Arial,sans-serif');
+    const fields = {
+        menu_background:'--menu-background', menu_text_color:'--menu-text',
+        menu_active_background:'--menu-active-background', menu_active_text_color:'--menu-active-text',
+    };
+    for (const [key, property] of Object.entries(fields)) {
+        const hex = document.getElementById(key + '-hex');
+        const picker = document.getElementById(key + '-picker');
+        hex.value = '#112233';
+        hex.dispatchEvent(new window.Event('input', { bubbles:true }));
+        await tick();
+        assert.equal(picker.value, '#112233');
+        assert.equal(preview.style.getPropertyValue(property), '#112233');
+        hex.value = '#12';
+        hex.dispatchEvent(new window.Event('input', { bubbles:true }));
+        await tick();
+        assert.equal(hex.checkValidity(), false, 'Partial hex colors cannot be saved');
+        assert.equal(preview.style.getPropertyValue(property), '#112233', 'Preview keeps the last valid color while typing');
+        picker.value = '#abcdef';
+        picker.dispatchEvent(new window.Event('input', { bubbles:true }));
+        await tick();
+        assert.equal(hex.value, '#abcdef');
+        assert.equal(hex.checkValidity(), true);
+        assert.equal(preview.style.getPropertyValue(property), '#abcdef');
+        assert.equal(new window.FormData(form).get(key), '#abcdef', 'The selected hex value is submitted');
+    }
+    assert.equal(new window.FormData(form).get('menu_font'), 'Roboto Condensed');
+    assert.equal(calls.length, 0, 'Previewing styles does not save them');
+    assert.deepEqual(errors, [], 'No menu appearance runtime errors');
+    dom.window.close();
+    console.log('✓ Menügestaltung: Schrift, Hex-Eingabe, Farbwähler, Vorschau und Formularwerte');
+    process.exit(0);
+}
 if (mode === 'delete') {
     const forms = [...document.querySelectorAll('form[data-confirm]')].filter(form =>
         form.querySelector('[name="_method"]')?.value === 'DELETE' &&
@@ -101,6 +144,49 @@ if (mode === 'delete') {
 }
 const root = document.querySelector(isDocument ? '.public-shell' : '.editor-layout');
 const state = window.Alpine.$data(root);
+const openPanel = async element => {
+    const panel = element.closest('[data-document-panel]');
+    document.querySelector(`.document-sidebar a[href="#${panel.id}"]`).click();
+    await tick();
+    return panel;
+};
+if (isDocument) {
+    const panels = [...document.querySelectorAll('[data-document-panel]')];
+    const visiblePanels = () => panels.filter(panel => panel.style.display !== 'none');
+    if (mode === 'public-scroll') {
+        assert.equal(state.continuousScroll, true);
+        assert.equal(visiblePanels().length, panels.length, 'Scrolling mode keeps all sections visible');
+        await openPanel(panels[1]);
+        assert.equal(visiblePanels().length, panels.length, 'Menu links preserve continuous scrolling');
+    } else {
+        const initialPanel = mode === 'public-deep-link' ? document.getElementById('acceptance').closest('[data-document-panel]') : panels[0];
+        assert.deepEqual(visiblePanels(), [initialPanel], 'Only the cover or deep-linked section is visible');
+        const firstSection = panels[1];
+        const lastSection = panels.at(-1);
+        await openPanel(firstSection);
+        assert.deepEqual(visiblePanels(), [firstSection], 'Menu switches to one section');
+        assert.equal(document.activeElement, firstSection, 'Keyboard focus follows the selected section');
+        assert.equal(scrolledPanels.at(-1), firstSection.id, 'Section opens at the top');
+        assert.equal(document.querySelector('.document-sidebar [aria-current="page"]').hash, '#' + firstSection.id);
+        await openPanel(lastSection);
+        assert.deepEqual(visiblePanels(), [lastSection]);
+        window.history.back();
+        await tick();
+        assert.deepEqual(visiblePanels(), [firstSection], 'Browser Back restores the previous section');
+        window.history.forward();
+        await tick();
+        assert.deepEqual(visiblePanels(), [lastSection], 'Browser Forward restores the next section');
+        window.location.hash = '#acceptance';
+        await tick();
+        assert.deepEqual(visiblePanels(), [document.getElementById('acceptance').closest('[data-document-panel]')], 'Nested anchors reveal their section');
+        window.location.hash = '#missing-section';
+        await tick();
+        assert.deepEqual(visiblePanels(), [panels[0]], 'Unknown anchors fall back to the cover');
+        await openPanel(panels[0]);
+        assert.deepEqual(visiblePanels(), [panels[0]], 'Cover remains reachable through the menu');
+    }
+    console.log(`✓ Navigation (${mode}): Sichtbarkeit, Menü, Direktlinks und Browser-Verlauf`);
+}
 if (mode === 'template-editor') {
     assert.match(state.previewUrl, /\/vorlagen\/\d+\/vorschau$/);
     const preview = document.querySelector('.editor-toolbar button[\\@click="preview()"]');
@@ -132,6 +218,7 @@ if (mode === 'template-editor') {
     assert.equal(document.querySelector('.signature-form'), null);
     assert.equal(calls.length, 0, 'Opening a preview sends no tracking events');
     const optional = document.querySelector('input[aria-label="Leistung optional"]');
+    await openPanel(optional);
     assert.equal(optional.disabled, false);
     optional.checked = true;
     optional.dispatchEvent(new window.Event('change', { bubbles: true }));
@@ -162,12 +249,38 @@ if (mode === 'template-editor') {
     layout.dispatchEvent(new window.Event('change', { bubbles: true }));
     await tick();
     assert.equal(band.layout, 'panel');
+    const imageBlock = state.section.blocks.find(block => block.type === 'image');
+    const imageSelector = `.editor-canvas .block-image[src="${state.imageUrl(imageBlock.asset_id)}"]`;
+    state.selectBlock(imageBlock);
+    await tick();
+    const heightInput = document.getElementById('image-height');
+    assert.equal(heightInput.value, '320', 'Saved image height is loaded into the inspector');
+    assert.equal(document.querySelector(imageSelector).style.height, '320px');
+    for (const type of ['image', 'split']) {
+        imageBlock.type = type;
+        heightInput.value = '720';
+        heightInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+        await tick();
+        const image = document.querySelector(imageSelector);
+        assert.equal(image.style.height, '720px', `${type}: entered height is previewed immediately`);
+        assert.equal(image.style.maxHeight, 'none', 'Explicit heights override the normal image limit');
+        assert.equal(image.style.objectFit, 'cover');
+        heightInput.value = '';
+        heightInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+        await tick();
+        assert.equal(image.style.height, '', 'Clearing the field restores automatic height');
+        assert.equal(imageBlock.image_height, null);
+    }
+    imageBlock.type = 'image';
+    heightInput.value = '360';
+    heightInput.dispatchEvent(new window.Event('input', { bubbles: true }));
     state.selectSection(5);
     await tick();
     assert.equal(document.querySelectorAll('.editor-block tbody tr').length, 4);
     await state.save();
     assert.equal(calls[0].body.content.design, 'studio');
     assert.equal(calls[0].body.content.sections[0].blocks[1].text_color, '#101010');
+    assert.equal(calls[0].body.content.sections[0].blocks[0].image_height, 360, 'Pixel height is included in autosave');
     assert.ok(calls[0].body.content.cover.logo_asset_id);
     assert.equal(state.dirty, false);
     console.log('✓ Studio-Vorlage: Titelblatt, Farben, Layout, Preise und Speichern');
@@ -215,6 +328,7 @@ if (mode === 'template-editor') {
     console.log('✓ Editor: Tiptap, section switching, adding prices/text, save payload and conflict handling');
 } else {
     const optional = document.querySelector('input[aria-label="Leistung optional"]');
+    await openPanel(optional);
     const accept = document.querySelector('.signature-form button.btn-primary');
     assert.equal(accept.disabled, true, 'Consent required');
     optional.checked = true;
@@ -223,11 +337,19 @@ if (mode === 'template-editor') {
     assert.equal(state.selection.selected.includes('optional'), true);
     assert.equal(state.totals.periods.once.gross, 16660);
     assert.match(root.textContent, /166,60/);
+    await openPanel(accept);
+    assert.equal(optional.checked, true, 'Selection survives switching to the signature section');
     const consent = document.querySelector('.consent-label input');
     consent.checked = true;
     consent.dispatchEvent(new window.Event('change', { bubbles: true }));
     await tick();
     assert.equal(accept.disabled, false);
+    state.name = 'Anna Kunde';
+    await openPanel(optional);
+    await openPanel(accept);
+    assert.equal(state.name, 'Anna Kunde');
+    assert.equal(consent.checked, true, 'Signature inputs survive section changes');
+    assert.equal(state.totals.periods.once.gross, 16660);
     assert.equal(calls[0].body.version, state.version, 'Selection carries published revision');
     state.method = 'drawn';
     await state.accept();

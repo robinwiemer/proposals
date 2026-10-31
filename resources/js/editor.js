@@ -78,7 +78,7 @@ export function editorComponent() {
             if(type==='text'||type==='split')block.html='<h2>Eine gute Überschrift.</h2><p>Hier ist Platz für Ihre Ideen. Klicken Sie auf den Text und erzählen Sie, was Ihr Angebot besonders macht.</p>';
             if(type==='pricing'){block.title='Ihre Investition';block.items=[];block.required_choice=false;}
             if(type==='signature'){block.title='Lassen Sie uns starten.';block.html='<p>Wir freuen uns auf die Zusammenarbeit mit Ihnen.</p>';}
-            if(type==='image'||type==='split'){block.asset_id=null;block.caption='';}
+            if(type==='image'||type==='split'){block.asset_id=null;block.caption='';block.image_height=null;}
             if(type==='video')block.video_url='';
             this.section.blocks.push(block);this.selectBlock(block);this.changed();this.$nextTick(()=>this.sortables());
         },
@@ -89,6 +89,7 @@ export function editorComponent() {
         duplicateBlock(block) { if(block.type==='signature'){this.error='Es ist genau ein Unterschriftsblock vorgesehen.';return;}this.section.blocks.splice(this.section.blocks.indexOf(block)+1,0,this.freshIds(block));this.changed();this.$nextTick(()=>this.sortables()); },
         async upload(event,target,field='asset_id') {this.uploading=true;this.error='';try{target[field]=(await window.proposalsUpload(event.target.files[0])).id;this.changed();}catch(e){this.error=e.message;}finally{this.uploading=false;}},
         imageUrl(id) {return id?'/bilder/'+id:'';},
+        imageStyle(block) {const height=Number(block.image_height);return Number.isInteger(height)&&height>=1&&height<=3000?{height:height+'px',maxHeight:'none',objectFit:'cover'}:{};},
         coverStyle() {return {'--cover-color':this.content.cover.color,backgroundImage:this.content.design!=='studio'&&this.content.cover.asset_id?'linear-gradient(#00000030,#00000050),url('+this.imageUrl(this.content.cover.asset_id)+')':''};},
         blockLabel(type) {return blockLabels[type]||type;},
         money(value) {return new Intl.NumberFormat('de-DE',{style:'currency',currency:this.meta.currency||this.defaultCurrency||'EUR'}).format(value);},

@@ -32,17 +32,20 @@ class StudioTemplateTest extends TestCase
         foreach (Asset::all() as $asset) Storage::disk('local')->assertExists($asset->path);
 
         $content['sections'][0]['blocks'][1]['html'] = '<h2>Dein neuer Sound</h2>';
+        $content['sections'][0]['blocks'][0]['image_height'] = 320;
         $this->actingAs($user)->putJson(route('templates.update', $template), [
             'revision' => 1, 'name' => $template->name, 'category' => $template->category,
             'description' => $template->description, 'content' => $content,
         ])->assertOk();
         $this->assertSame('#ffcc3e', $template->fresh()->content['sections'][0]['blocks'][1]['color']);
         $this->assertSame('band', $template->fresh()->content['sections'][0]['blocks'][1]['layout']);
+        $this->assertSame(320, $template->fresh()->content['sections'][0]['blocks'][0]['image_height']);
         $this->get(route('templates.edit', $template))->assertOk()->assertSee('Textfarbe');
         $this->get(route('templates.index'))->assertOk()->assertSee($template->name);
         $this->get(route('templates.preview', $template))->assertOk()
             ->assertSee('design-studio')->assertSee('studio-cover-art')->assertSee('studio-cover-logo')
             ->assertSee('Dein neuer Sound')->assertSee('Beispielkunde')
+            ->assertSee('height:320px;max-height:none;object-fit:cover', false)
             ->assertSee(route('assets.show', $content['cover']['logo_asset_id']));
         $this->assertDatabaseCount('proposals', 0);
 
@@ -56,6 +59,7 @@ class StudioTemplateTest extends TestCase
         $workflow = app(ProposalWorkflow::class);
         $version = $workflow->publish($proposal, 1);
         $this->assertSame('studio', $version->snapshot['content']['design']);
+        $this->assertSame(320, $version->snapshot['content']['sections'][0]['blocks'][0]['image_height']);
         $this->assertStringContainsString('Neuer Künstler', $version->snapshot['content']['cover']['subtitle']);
         $logo = $content['cover']['logo_asset_id'];
         $this->assertContains($logo, app(DocumentContent::class)->assetIds($version->snapshot));
@@ -63,7 +67,8 @@ class StudioTemplateTest extends TestCase
             'name' => 'Alex Beispiel', 'email' => 'alex@example.test', 'is_signer' => true,
         ]);
         $this->get(route('public.asset', [$recipient->token, $logo]))->assertOk();
-        $this->get($recipient->link())->assertOk()->assertSee('design-studio')->assertSee('Dein neuer Sound');
+        $this->get($recipient->link())->assertOk()->assertSee('design-studio')->assertSee('Dein neuer Sound')
+            ->assertSee('height:320px;max-height:none;object-fit:cover', false);
 
         $template->update(['content' => DocumentContent::blank()]);
         $this->assertSame('studio', $proposal->fresh()->content['design']);
@@ -90,6 +95,11 @@ class StudioTemplateTest extends TestCase
             ['cover' => ['logo_asset_id' => '00000000-0000-0000-0000-000000000000']],
             ['sections' => [['blocks' => [['text_color' => 'red;background:url(https://example.test)']]]]],
             ['sections' => [['blocks' => [['layout' => 'untrusted']]]]],
+            ['sections' => [['blocks' => [['image_height' => '320px;background:red']]]]],
+            ['sections' => [['blocks' => [['image_height' => -1]]]]],
+            ['sections' => [['blocks' => [['image_height' => 0]]]]],
+            ['sections' => [['blocks' => [['image_height' => 3001]]]]],
+            ['sections' => [['blocks' => [['image_height' => 12.5]]]]],
         ] as $change) {
             try {
                 $documents->clean(array_replace_recursive(DocumentContent::blank(), $change));
@@ -97,6 +107,22 @@ class StudioTemplateTest extends TestCase
             } catch (\Illuminate\Validation\ValidationException $exception) {
                 $this->assertNotEmpty($exception->errors());
             }
+        }
+    }
+
+    public function test_image_height_can_be_reset_for_both_image_block_types(): void
+    {
+        $documents = app(DocumentContent::class);
+        foreach (['image', 'split'] as $type) {
+            $content = DocumentContent::blank();
+            $content['sections'][0]['blocks'][0]['type'] = $type;
+            $content['sections'][0]['blocks'][0]['image_height'] = '720';
+            $clean = $documents->clean($content);
+            $this->assertSame(720, $clean['sections'][0]['blocks'][0]['image_height']);
+            $content['sections'][0]['blocks'][0]['image_height'] = null;
+            $this->assertNull($documents->clean($content)['sections'][0]['blocks'][0]['image_height']);
+            unset($content['sections'][0]['blocks'][0]['image_height']);
+            $this->assertArrayNotHasKey('image_height', $documents->clean($content)['sections'][0]['blocks'][0]);
         }
     }
 }

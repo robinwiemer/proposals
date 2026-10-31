@@ -5,6 +5,7 @@
 @import '@fontsource/inter/latin-700.css';
 @import './proposals.css';
 @import './studio.css';
+@import './public-document.css';
 @import './forms.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

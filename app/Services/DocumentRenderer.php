@@ -16,7 +16,11 @@ class DocumentRenderer
         if ($signature) $totals['periods'] = $signature->totals;
         $images = $this->images($snapshot, $recipient, $pdf);
         $isPublished = ($published || $recipient || $proposal->status === 'accepted') && (bool) $proposal->published_version_id;
-        return compact('proposal', 'recipient', 'snapshot', 'signature', 'totals', 'images', 'pdf', 'isPublished');
+        // Navigation follows the current global setting, including for published documents.
+        $settings = Setting::current();
+        $continuousScroll = (bool) $settings['continuous_scroll'];
+        $menuStyles = Setting::menuStyles($settings);
+        return compact('proposal', 'recipient', 'snapshot', 'signature', 'totals', 'images', 'pdf', 'isPublished', 'continuousScroll', 'menuStyles');
     }
     public function templateData(Template $template): array
     {
@@ -34,6 +38,8 @@ class DocumentRenderer
             'template' => $template, 'proposal' => null, 'recipient' => null, 'snapshot' => $snapshot,
             'signature' => null, 'totals' => app(Pricing::class)->calculate($snapshot['content']),
             'images' => $this->images($snapshot), 'pdf' => false, 'isPublished' => false,
+            'continuousScroll' => (bool) $brand['continuous_scroll'],
+            'menuStyles' => Setting::menuStyles($brand),
         ];
     }
     private function images(array $snapshot, ?Recipient $recipient = null, bool $pdf = false): array

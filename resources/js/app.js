@@ -35,8 +35,20 @@ if (document.getElementById('editor-config')) {
 }
 Alpine.data('publicDocument', publicDocument);
 Alpine.data('contactsForm', contacts => ({ contacts }));
-Alpine.data('brandForm', logo => ({
-    logo, busy:false, error:'',
+Alpine.data('menuAppearance', (values, fonts) => ({
+    values, fonts, swatches:{...values},
+    setColor(key,value) { this.values[key]=value; if(/^#[0-9a-fA-F]{6}$/.test(value))this.swatches[key]=value; },
+    previewStyle() { return {
+        '--menu-font':this.fonts[this.values.menu_font],
+        '--menu-background':this.swatches.menu_background,
+        '--menu-text':this.swatches.menu_text_color,
+        '--menu-active-background':this.swatches.menu_active_background,
+        '--menu-active-text':this.swatches.menu_active_text_color,
+    }; },
+}));
+Alpine.data('brandForm', (logo, color) => ({
+    logo, color, colorHex:color, busy:false, error:'',
+    updateHexColor(value) { this.colorHex=value; if(/^#[0-9a-fA-F]{6}$/.test(value))this.color=value; },
     async upload(event) { this.busy=true; this.error=''; try { this.logo=(await window.proposalsUpload(event.target.files[0])).id; } catch(e) { this.error=e.message; } finally { this.busy=false; } }
 }));
 Alpine.start();

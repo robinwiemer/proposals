@@ -25,13 +25,14 @@ class DocumentContent
             'sections.*.id' => 'required|string|regex:/^[a-zA-Z0-9_-]+$/|max:70|distinct',
             'sections.*.title' => 'required|string|max:120',
             'sections.*.blocks' => 'present|array|max:60',
-            'sections.*.blocks.*' => 'array:id,type,html,title,asset_id,caption,video_url,color,text_color,layout,items,required_choice',
+            'sections.*.blocks.*' => 'array:id,type,html,title,asset_id,caption,image_height,video_url,color,text_color,layout,items,required_choice',
             'sections.*.blocks.*.id' => 'required|string|regex:/^[a-zA-Z0-9_-]+$/|max:70|distinct',
             'sections.*.blocks.*.type' => 'required|in:text,image,split,video,pricing,signature',
             'sections.*.blocks.*.html' => 'nullable|string|max:100000',
             'sections.*.blocks.*.title' => 'nullable|string|max:250',
             'sections.*.blocks.*.asset_id' => 'nullable|uuid|exists:assets,id',
             'sections.*.blocks.*.caption' => 'nullable|string|max:600',
+            'sections.*.blocks.*.image_height' => 'nullable|integer|min:1|max:3000',
             'sections.*.blocks.*.video_url' => 'nullable|url:https|max:1000',
             'sections.*.blocks.*.color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'sections.*.blocks.*.text_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
@@ -60,6 +61,7 @@ class DocumentContent
         foreach ($content['sections'] as &$section) {
             foreach ($section['blocks'] as &$block) {
                 $block['html'] = $sanitizer->sanitize($block['html'] ?? '');
+                if (isset($block['image_height'])) $block['image_height'] = (int) $block['image_height'];
                 if (!empty($block['video_url']) && !$this->videoEmbed($block['video_url'])) {
                     throw ValidationException::withMessages(['content' => 'Videos bitte als gültigen YouTube- oder Vimeo-Link einfügen.']);
                 }

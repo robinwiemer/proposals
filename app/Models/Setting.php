@@ -3,6 +3,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 class Setting extends Model
 {
+    public const MENU_FONTS = [
+        'Inter' => 'Inter,system-ui,sans-serif',
+        'Roboto' => 'Roboto,Arial,sans-serif',
+        'Roboto Condensed' => '"Roboto Condensed",Arial,sans-serif',
+        'Georgia' => 'Georgia,serif',
+    ];
     protected $guarded = [];
     protected function casts(): array { return ['data' => 'array']; }
     public static function defaults(): array
@@ -13,11 +19,23 @@ class Setting extends Model
             'sender_name' => 'Dein Unternehmen', 'sender_email' => '',
             'email_subject' => 'Ihr Angebot: {{angebot}}',
             'email_message' => "Hallo {{kontakt}},\n\nvielen Dank für das gute Gespräch. Hier finden Sie unser Angebot für {{kunde}}.\n\nWir freuen uns auf die Zusammenarbeit!\n{{absender}}",
-            'pdf_enabled' => true,
+            'pdf_enabled' => true, 'continuous_scroll' => false,
+            'menu_font' => 'Inter', 'menu_background' => '#ffffff', 'menu_text_color' => '#7b858f',
+            'menu_active_background' => '#eff5f0', 'menu_active_text_color' => '#167c67',
         ];
     }
     public static function current(): array
     {
         return array_replace(self::defaults(), static::query()->first()?->data ?? []);
+    }
+    public static function menuStyles(array $settings): array
+    {
+        return [
+            '--menu-font' => self::MENU_FONTS[$settings['menu_font']] ?? self::MENU_FONTS['Inter'],
+            '--menu-background' => $settings['menu_background'],
+            '--menu-text' => $settings['menu_text_color'],
+            '--menu-active-background' => $settings['menu_active_background'],
+            '--menu-active-text' => $settings['menu_active_text_color'],
+        ];
     }
 }

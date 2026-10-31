@@ -2,17 +2,25 @@ import { totalsByPeriod } from './pricing.js';
 
 const eventId=()=>crypto.randomUUID?.()||'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
 export function publicDocument() {
-    let timer,observer,lastTick=Date.now(),activeSection=null,canvas,context,drawing=false,lastPoint=null,changeNumber=0,inFlight=false;
+    let timer,observer,hashChange,lastTick=Date.now(),activeSection=null,canvas,context,drawing=false,lastPoint=null,changeNumber=0,inFlight=false;
     const config=JSON.parse(document.getElementById('document-config').textContent);
     return {
         ...config, pending:false, error:'', selectionError:false, consent:false, name:config.recipientName||'',
         method:'typed', hasDrawing:false, submitting:false, declineOpen:false, reason:'',
+        currentPanel:'cover',
         init() {
+            if(!this.continuousScroll) {
+                hashChange=()=>this.showPanel();
+                window.addEventListener('hashchange',hashChange);
+                this.showPanel(Boolean(window.location.hash));
+            }
             if(this.track) {
                 this.trackEvent('opened');
-                const visible=new Map();
-                observer=new IntersectionObserver(entries=>{entries.forEach(entry=>visible.set(entry.target.id,entry.isIntersecting?entry.intersectionRatio:0));activeSection=[...visible.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]||null;},{threshold:[0,.1,.25,.5,.75,1]});
-                document.querySelectorAll('[data-section]').forEach(element=>observer.observe(element));
+                if(this.continuousScroll) {
+                    const visible=new Map();
+                    observer=new IntersectionObserver(entries=>{entries.forEach(entry=>visible.set(entry.target.id,entry.isIntersecting?entry.intersectionRatio:0));activeSection=[...visible.entries()].filter(([,ratio])=>ratio>0).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;},{threshold:[0,.1,.25,.5,.75,1]});
+                    this.$root.querySelectorAll('[data-section]').forEach(element=>observer.observe(element));
+                }
                 timer=setInterval(()=>{const now=Date.now();const seconds=Math.min(30,Math.round((now-lastTick)/1000));lastTick=now;if(!document.hidden&&document.hasFocus()&&activeSection&&seconds>0)this.trackEvent('section',{section_id:activeSection.replace('section-',''),seconds});},15000);
             }
             this.$nextTick(()=>{
@@ -20,7 +28,29 @@ export function publicDocument() {
                 if(canvas){canvas.width=1000;canvas.height=360;context=canvas.getContext('2d');context.lineWidth=3;context.lineCap='round';context.lineJoin='round';context.strokeStyle='#234d37';}
             });
         },
-        destroy(){clearInterval(timer);observer?.disconnect();},
+        destroy(){clearInterval(timer);observer?.disconnect();if(hashChange)window.removeEventListener('hashchange',hashChange);},
+        navigate(event) {
+            if(this.continuousScroll || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
+            event.preventDefault();
+            const hash=event.currentTarget.hash;
+            if(window.location.hash!==hash)window.history.pushState(null,'',hash);
+            this.showPanel();
+        },
+        showPanel(scroll=true) {
+            let id;
+            try { id=decodeURIComponent(window.location.hash.slice(1)); } catch { id=''; }
+            let target=document.getElementById(id);
+            if(!target || !this.$root.contains(target) || !target.closest('[data-document-panel]'))target=this.$root.querySelector('[data-document-panel]');
+            if(!target)return;
+            const panel=target.closest('[data-document-panel]');
+            this.currentPanel=panel.id;
+            activeSection=panel.hasAttribute('data-section')?panel.id:null;
+            lastTick=Date.now();
+            if(scroll)this.$nextTick(()=>{
+                target.scrollIntoView({behavior:'instant',block:'start'});
+                panel.focus({preventScroll:true});
+            });
+        },
         money(cents){return new Intl.NumberFormat('de-DE',{style:'currency',currency:this.currency}).format(cents/100);},
         tableTotals(blockId){return totalsByPeriod(Object.values(this.totals.lines).filter(line=>line.block_id===blockId));},
         async trackEvent(type,extra={}){try{await window.proposalsRequest(this.eventUrl,{id:eventId(),type,version:this.version,...extra});}catch{/* Tracking never interrupts the document. */}},

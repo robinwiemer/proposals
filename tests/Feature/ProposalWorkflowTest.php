@@ -134,8 +134,13 @@ class ProposalWorkflowTest extends TestCase
         $signature=$this->proposal->fresh()->signature;
         $this->assertSame(21420,$signature->totals['once']['gross']);
         $this->proposal->customer->update(['company'=>'Changed customer']);
-        Setting::create(['data'=>['company'=>'Changed brand']]);
-        $snapshot=app(DocumentRenderer::class)->data($this->proposal->fresh(),$recipient)['snapshot'];
+        Setting::create(['data'=>['company'=>'Changed brand','continuous_scroll'=>true,'menu_font'=>'Georgia','menu_background'=>'#112233']]);
+        $data=app(DocumentRenderer::class)->data($this->proposal->fresh(),$recipient);
+        $this->assertTrue($data['continuousScroll']);
+        $this->assertSame('Georgia,serif',$data['menuStyles']['--menu-font']);
+        $this->assertSame('#112233',$data['menuStyles']['--menu-background']);
+        $this->assertSame($version->snapshot,$data['snapshot']);
+        $snapshot=$data['snapshot'];
         $this->assertSame('Test & Partner',$snapshot['customer']['company']);
         $this->assertNotSame('Changed brand',$snapshot['brand']['company']);
         $this->assertSame($version->hash,$signature->document_hash);
@@ -360,6 +365,8 @@ class ProposalWorkflowTest extends TestCase
         auth()->logout();
         $public=$this->get(route('public.show',$recipient->token))->assertOk();
         file_put_contents($directory.'/public.html',$public->getContent());
+        Setting::create(['data'=>array_replace(Setting::defaults(),['continuous_scroll'=>true])]);
+        file_put_contents($directory.'/public-scroll.html',$this->get(route('public.show',$recipient->token))->assertOk()->getContent());
         $this->postJson(route('public.accept',$recipient->token),$this->acceptance($version->id,['selected'=>['optional']]))->assertOk();
         file_put_contents($directory.'/signed.pdf',$this->get(route('public.pdf',$recipient->token))->getContent());
         $this->assertFileExists($directory.'/signed.pdf');
