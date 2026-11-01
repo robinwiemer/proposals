@@ -6,7 +6,9 @@
 @import './proposals.css';
 @import './studio.css';
 @import './public-document.css';
+@import './web-cover.css';
 @import './forms.css';
+@import './document-typography.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';

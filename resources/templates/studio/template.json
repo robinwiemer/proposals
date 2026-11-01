@@ -21,7 +21,7 @@
       "title": "{{angebot}}",
       "subtitle": "Erstellt von Robin Wiemer für {{kunde}}",
       "color": "#ffffff",
-      "asset_ref": "cover",
+      "asset_ref": "console",
       "logo_asset_ref": "logo"
     },
     "sections": [

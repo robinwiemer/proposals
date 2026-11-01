@@ -7,14 +7,16 @@ Route::middleware(['guest', 'private.response', 'throttle:20,1'])->group(functio
     Route::get('/einladung/{token}', [TeamController::class, 'showInvitation'])->name('invitation.show');
     Route::post('/einladung/{token}', [TeamController::class, 'acceptInvitation'])->name('invitation.accept');
 });
-Route::prefix('/p/{token}')->middleware(['private.response', 'throttle:180,1'])->name('public.')->group(function () {
-    Route::get('/', [PublicProposalController::class, 'show'])->name('show');
-    Route::post('/auswahl', [PublicProposalController::class, 'select'])->name('select');
-    Route::post('/annehmen', [PublicProposalController::class, 'accept'])->middleware('throttle:10,1')->name('accept');
-    Route::post('/ablehnen', [PublicProposalController::class, 'decline'])->middleware('throttle:10,1')->name('decline');
-    Route::post('/ereignisse', [PublicProposalController::class, 'event'])->name('event');
-    Route::get('/pdf', [PublicProposalController::class, 'pdf'])->middleware('throttle:10,1')->name('pdf');
-    Route::get('/bilder/{asset}', [PublicProposalController::class, 'asset'])->name('asset');
+Route::prefix('/p/{token}')->middleware('private.response')->name('public.')->group(function () {
+    Route::middleware('throttle:proposal-activity')->group(function () {
+        Route::get('/', [PublicProposalController::class, 'show'])->name('show');
+        Route::post('/auswahl', [PublicProposalController::class, 'select'])->name('select');
+        Route::post('/ereignisse', [PublicProposalController::class, 'event'])->name('event');
+        Route::get('/bilder/{asset}', [PublicProposalController::class, 'asset'])->name('asset');
+    });
+    Route::post('/annehmen', [PublicProposalController::class, 'accept'])->middleware('throttle:proposal-accept')->name('accept');
+    Route::post('/ablehnen', [PublicProposalController::class, 'decline'])->middleware('throttle:proposal-decline')->name('decline');
+    Route::get('/pdf', [PublicProposalController::class, 'pdf'])->middleware('throttle:proposal-pdf')->name('pdf');
 });
 Route::middleware(['auth', 'active', 'private.response'])->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');

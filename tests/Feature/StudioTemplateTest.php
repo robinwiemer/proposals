@@ -43,7 +43,7 @@ class StudioTemplateTest extends TestCase
         $this->get(route('templates.edit', $template))->assertOk()->assertSee('Textfarbe');
         $this->get(route('templates.index'))->assertOk()->assertSee($template->name);
         $this->get(route('templates.preview', $template))->assertOk()
-            ->assertSee('design-studio')->assertSee('studio-cover-art')->assertSee('studio-cover-logo')
+            ->assertSee('design-studio')->assertSee('web-cover--image')->assertSee('web-cover-logo')
             ->assertSee('Dein neuer Sound')->assertSee('Beispielkunde')
             ->assertSee('height:320px;max-height:none;object-fit:cover', false)
             ->assertSee(route('assets.show', $content['cover']['logo_asset_id']));
@@ -82,8 +82,15 @@ class StudioTemplateTest extends TestCase
         $this->assertStringContainsString('/Subtype /Image', $pdf);
         $this->assertStringContainsString('/BaseFont /RobotoCondensed-Regular', $pdf);
         file_put_contents($directory.'/preview.pdf', $pdf);
-        file_put_contents($directory.'/public.html', view('public.document', $data)->render());
+        // Release the large preview before rendering the signed copy below.
+        unset($pdf);
+        gc_collect_cycles();
+        file_put_contents($directory.'/public.html', view('public.document', app(DocumentRenderer::class)->data($proposal->fresh()))->render());
         file_put_contents($directory.'/editor.html', $this->get(route('proposals.edit', $proposal))->getContent());
+        $this->get(route('public.pdf', $recipient->token))->assertForbidden();
+        $this->postJson(route('public.accept', $recipient->token), [
+            'version' => $version->id, 'selection' => [], 'name' => 'Alex Beispiel', 'method' => 'typed', 'consent' => true,
+        ])->assertOk();
         $this->get(route('public.pdf', $recipient->token))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 
@@ -93,6 +100,7 @@ class StudioTemplateTest extends TestCase
         foreach ([
             ['design' => 'arbitrary'],
             ['cover' => ['logo_asset_id' => '00000000-0000-0000-0000-000000000000']],
+            ['cover' => ['web_asset_id' => '00000000-0000-0000-0000-000000000000']],
             ['sections' => [['blocks' => [['text_color' => 'red;background:url(https://example.test)']]]]],
             ['sections' => [['blocks' => [['layout' => 'untrusted']]]]],
             ['sections' => [['blocks' => [['image_height' => '320px;background:red']]]]],

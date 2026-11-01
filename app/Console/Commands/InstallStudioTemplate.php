@@ -30,17 +30,18 @@ class InstallStudioTemplate extends Command
             return self::FAILURE;
         }
 
-        $template = DB::transaction(function () use ($definition, $directory, $user, $documents, $pricing) {
+        $disk = config('filesystems.default');
+        $template = DB::transaction(function () use ($definition, $directory, $user, $documents, $pricing, $disk) {
             $assets = [];
             foreach ($definition['assets'] as $key => $filename) {
                 $source = $directory.'/images/'.$filename;
                 $path = 'assets/studio/'.hash_file('sha256', $source).'.'.pathinfo($filename, PATHINFO_EXTENSION);
-                if (!Storage::disk('local')->exists($path)) {
-                    if (!Storage::disk('local')->put($path, file_get_contents($source))) {
+                if (!Storage::disk($disk)->exists($path)) {
+                    if (!Storage::disk($disk)->put($path, file_get_contents($source))) {
                         throw new \RuntimeException('Bild konnte nicht gespeichert werden: '.$filename);
                     }
                 }
-                $asset = Asset::firstOrCreate(['path' => $path], [
+                $asset = Asset::firstOrCreate(['disk' => $disk, 'path' => $path], [
                     'user_id' => $user->id, 'name' => $filename,
                     'mime' => mime_content_type($source), 'size' => filesize($source),
                 ]);

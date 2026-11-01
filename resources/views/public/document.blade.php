@@ -15,25 +15,32 @@ $publicConfig = [
     'declineUrl'=>$recipient?route('public.decline',$recipient->token):null,
 ];
 $cover=$snapshot['content']['cover'];
+$webCoverImage=$images[$coverAssetId??'']??null;
+$coverLogo=$images[$cover['logo_asset_id']??'']??null;
 @endphp
 <body class="public-body" style="--green:{{ $snapshot['brand']['color'] }};--green-dark:{{ $snapshot['brand']['color'] }}">
 <script type="application/json" id="document-config">@json($publicConfig)</script>
 @if(!$recipient)<div class="preview-banner">{{ $isTemplatePreview?'Vorlagenvorschau · mit Beispieldaten':'Interne Vorschau · ohne Tracking und ohne Unterschrift' }} <a href="{{ $isTemplatePreview?route('templates.edit',$template):route('proposals.show',$proposal) }}" style="font-weight:600;margin-left:15px">{{ $isTemplatePreview?'Zurück zur Vorlage':'Zurück zum Angebot' }} →</a></div>@endif
-<div class="public-shell {{ $continuousScroll?'':'public-shell--sections' }}" x-data="publicDocument">
-    <aside class="document-sidebar" style="@foreach($menuStyles as $property=>$value){{ $property }}:{{ $value }};@endforeach">
-        <div class="company-name">@if(!empty($images[$snapshot['brand']['logo'] ?? '']))<img src="{{ $images[$snapshot['brand']['logo']] }}" alt="{{ $snapshot['brand']['company'] }}" style="max-width:160px;max-height:55px">@else{{ $snapshot['brand']['company'] }}@endif</div>
-        <nav aria-label="Angebotsabschnitte"><a href="#cover" @click="navigate($event)" :aria-current="!continuousScroll && currentPanel==='cover' ? 'page' : null">Ihr Angebot</a>@foreach($snapshot['content']['sections'] as $section)<a href="#section-{{ $section['id'] }}" @click="navigate($event)" :aria-current="!continuousScroll && currentPanel===@js('section-'.$section['id']) ? 'page' : null">{{ $section['title'] }}</a>@endforeach</nav>
+<div class="public-shell public-shell--cover {{ $continuousScroll?'':'public-shell--sections' }} {{ !$recipient?'public-shell--preview':'' }}" :class="{'public-shell--cover':showCover}" x-data="publicDocument">
+    <header class="web-cover {{ ($snapshot['content']['design']??'standard')==='studio'?'design-studio':'' }} {{ $webCoverImage?'web-cover--image':'' }}" id="cover" data-document-panel tabindex="-1" x-show="showCover" style="--cover-color:{{ $cover['color'] }};--cover-ink:{{ \App\Services\DocumentContent::coverTextColor($cover['color']) }};{{ $webCoverImage?'background-image:linear-gradient(#00000066,#00000088),url('.$webCoverImage.')':'' }}">
+        <div class="web-cover-copy">
+            @if($coverLogo)<img class="web-cover-logo" src="{{ $coverLogo }}" alt="{{ $snapshot['brand']['company'] }}">@endif
+            <h1>{{ $cover['title'] }}</h1>
+            @if(!empty($cover['subtitle']))<p>{{ $cover['subtitle'] }}</p>@endif
+            <a class="web-cover-open" href="#section-{{ $snapshot['content']['sections'][0]['id'] }}" @click="navigate($event)">Angebot öffnen <span aria-hidden="true">→</span></a>
+        </div>
+    </header>
+    <aside class="document-sidebar" x-show="!showCover" x-cloak style="@foreach($menuStyles as $property=>$value){{ $property }}:{{ $value }};@endforeach">
+        <div class="company-name">@if($coverLogo)<img src="{{ $coverLogo }}" alt="{{ $snapshot['brand']['company'] }}" style="max-width:160px;max-height:55px">@else{{ $snapshot['brand']['company'] }}@endif</div>
+        <nav aria-label="Angebotsabschnitte"><a href="#cover" @click="navigate($event)">Titelbild</a>@foreach($snapshot['content']['sections'] as $section)<a href="#section-{{ $section['id'] }}" @click="navigate($event)" :aria-current="!continuousScroll && currentPanel===@js('section-'.$section['id']) ? 'page' : null">{{ $section['title'] }}</a>@endforeach</nav>
         <div class="sidebar-bottom"><div class="divider"></div><p class="small muted">{{ $snapshot['number'] }}</p><p class="small muted" style="margin-top:6px">Für {{ $snapshot['customer']['company'] }}</p>@if($snapshot['expires_at'])<p class="field-help">Gültig bis {{ \Carbon\Carbon::parse($snapshot['expires_at'])->format('d.m.Y') }}</p>@endif</div>
     </aside>
-    <main class="document-main" style="{{ $snapshot['brand']['font']==='Georgia'?'font-family:Georgia,serif':'' }}">
+    <main class="document-main" x-show="!showCover" x-cloak style="{{ $snapshot['brand']['font']==='Georgia'?'font-family:Georgia,serif':'' }}">
         @if($signature)<div class="public-status"><strong>Vielen Dank für Ihr Vertrauen.</strong><br>Angenommen von {{ $signature->name }} am {{ $signature->signed_at->format('d.m.Y · H:i') }}.</div>@elseif($proposal?->status==='declined')<div class="notice">Dieses Angebot wurde abgelehnt.</div>@endif
         <div class="notice error" x-show="error" x-cloak role="alert" style="position:sticky;top:10px;z-index:30"><span x-text="error"></span></div>
         <div class="document-sheet {{ ($snapshot['content']['design']??'standard')==='studio'?'design-studio':'' }}">
-            <header class="document-cover" id="cover" data-document-panel tabindex="-1" x-show="continuousScroll || currentPanel==='cover'" style="--cover-color:{{ $cover['color'] }};{{ ($snapshot['content']['design']??'standard')!=='studio' && !empty($images[$cover['asset_id']??''])?'background-image:linear-gradient(#00000030,#00000055),url('.$images[$cover['asset_id']].')':'' }}">@if(($snapshot['content']['design']??'standard')==='studio' && !empty($images[$cover['asset_id']??'']))<img class="studio-cover-art" src="{{ $images[$cover['asset_id']] }}" alt="">@endif
-            @if(!empty($images[$cover['logo_asset_id']??'']))<img class="studio-cover-logo" src="{{ $images[$cover['logo_asset_id']] }}" alt="Logo">@endif
-            <span class="cover-kicker">{{ $snapshot['brand']['company'] }} · {{ $snapshot['number'] }}</span><div><h1>{{ $cover['title'] }}</h1><p>{{ $cover['subtitle'] }}</p></div><small>VORBEREITET FÜR {{ mb_strtoupper($snapshot['customer']['company']) }}</small></header>
             @foreach($snapshot['content']['sections'] as $section)
-            <section class="public-section" id="section-{{ $section['id'] }}" data-section data-document-panel tabindex="-1" x-show="continuousScroll || currentPanel===@js('section-'.$section['id'])" @if(!$continuousScroll) x-cloak @endif>
+            <section class="public-section" style="--document-font-scale:{{ \App\Services\DocumentContent::fontScale($snapshot['content']) }}" id="section-{{ $section['id'] }}" data-section data-document-panel tabindex="-1" x-show="!showCover && (continuousScroll || currentPanel===@js('section-'.$section['id']))" x-cloak>
                 <div class="section-caption">{{ str_pad($loop->iteration,2,'0',STR_PAD_LEFT) }} / {{ $section['title'] }}</div>
                 @foreach($section['blocks'] as $block)
                 <div class="public-block block-layout-{{ $block['layout']??'default' }}" style="{{ !empty($block['color'])?'background-color:'.$block['color'].';':'' }}{{ !empty($block['text_color'])?'--block-ink:'.$block['text_color'].';color:'.$block['text_color'].';':'' }}">
@@ -45,7 +52,7 @@ $cover=$snapshot['content']['cover'];
                     @php($embed=app(\App\Services\DocumentContent::class)->videoEmbed($block['video_url']??''))
                     @if($embed)<div x-data="{play:false}"><button class="media-placeholder" x-show="!play" @click="play=true" style="width:100%"><i data-lucide="video"></i>Video abspielen<small>Das Video wird von {{ str_contains($embed,'vimeo')?'Vimeo':'YouTube' }} geladen.</small></button><template x-if="play"><iframe class="video-frame" src="{{ $embed }}" title="{{ $block['title']??'Video zum Angebot' }}" loading="lazy" allowfullscreen></iframe></template></div>@endif
                     @elseif($block['type']==='pricing')
-                    <h2 style="font-size:26px;margin-bottom:23px">{{ $block['title']??'Ihre Investition' }}</h2>
+                    <h2 style="font-size:calc(26px * var(--document-font-scale, 1));margin-bottom:23px">{{ $block['title']??'Ihre Investition' }}</h2>
                     @if($block['required_choice']??false)<p class="field-help" style="margin-bottom:15px">Bitte wählen Sie eines der angebotenen Pakete aus.</p>@endif
                     <div class="table-wrap"><table class="pricing-table"><thead><tr><th>LEISTUNG</th><th>MENGE</th><th style="text-align:right">NETTO</th></tr></thead><tbody>
                     @foreach($block['items'] as $item)
@@ -54,7 +61,7 @@ $cover=$snapshot['content']['cover'];
                             @if($item['kind']!=='fixed')<input style="margin-top:4px" type="{{ $item['kind']==='choice'?'radio':'checkbox' }}" name="choice-{{ $block['id'] }}" aria-label="{{ $item['name'] }}" :checked="selection.selected.includes(@js($item['id']))" :disabled="!interactive||submitting" @change="toggle(@js($item['id']),$event.target.checked,@js($block['id']),@js($item['kind']))">@endif
                             <div><strong>{{ $item['name'] }}</strong>@if($item['description'])<span class="price-description">{{ $item['description'] }}</span>@endif<small class="price-description">{{ $item['kind']==='optional'?'Optional · ':($item['kind']==='choice'?'Paket · ':'') }}{{ number_format((float)$item['unit_price'],2,',','.') }} {{ $snapshot['currency'] }} je Einheit · {{ $item['tax_rate'] }} % Steuer @if((float)$item['discount_value']>0) · Rabatt: {{ $item['discount_value'] }} {{ $item['discount_type']==='percent'?'%':$snapshot['currency'] }}@endif</small></div>
                         </div></td>
-                        <td style="width:85px">@if($item['editable_quantity']??false)<input type="number" min=".001" max="100000" step=".001" aria-label="Menge für {{ $item['name'] }}" x-model="selection.quantities[@js($item['id'])]" @change="recalculate()" :disabled="!interactive||submitting" style="width:78px;padding:6px;font-size:11px;min-height:30px">@else{{ $item['quantity'] }}@endif</td>
+                        <td style="width:85px">@if($item['editable_quantity']??false)<input type="number" min=".001" max="100000" step=".001" aria-label="Menge für {{ $item['name'] }}" x-model="selection.quantities[@js($item['id'])]" @change="recalculate()" :disabled="!interactive||submitting" style="width:78px;padding:6px;font-size:calc(11px * var(--document-font-scale, 1));min-height:30px">@else{{ $item['quantity'] }}@endif</td>
                         <td class="nowrap" style="text-align:right"><span x-text="money(totals.lines[@js($item['id'])]?.net||0)">{{ \App\Services\Pricing::format($totals['lines'][$item['id']]['net'],$snapshot['currency']) }}</span><small class="price-description">{{ ['once'=>'einmalig','month'=>'pro Monat','year'=>'pro Jahr'][$item['billing']] }}</small></td>
                     </tr>
                     @endforeach
@@ -65,7 +72,7 @@ $cover=$snapshot['content']['cover'];
                     @endif
                     @elseif($block['type']==='signature')
                     <div class="signature-box" id="acceptance"><h2>{{ $block['title']??'Lassen Sie uns starten.' }}</h2><div class="rich-content">{!! $block['html']??'' !!}</div>
-                        <div style="margin:22px 0"><h3 style="font-size:12px">Ihre gewählten Leistungen insgesamt</h3>
+                        <div style="margin:22px 0"><h3 style="font-size:calc(12px * var(--document-font-scale, 1))">Ihre gewählten Leistungen insgesamt</h3>
                             @foreach(['once'=>'Einmalig','month'=>'Monatlich','year'=>'Jährlich'] as $period=>$label)<div class="pricing-period" x-show="totals.periods.{{ $period }}.gross>0 || @js($period==='once')"><div class="row between"><span class="small muted">{{ $label }}</span><strong x-text="money(totals.periods.{{ $period }}.gross)"></strong></div><small style="text-align:right">inkl. <span x-text="money(totals.periods.{{ $period }}.tax)"></span> Steuern</small></div>@endforeach
                             <p class="field-help" x-show="pending">Ihre Auswahl wird neu berechnet …</p>
                         </div>
@@ -77,7 +84,7 @@ $cover=$snapshot['content']['cover'];
                                 <div class="field"><label for="sign-name">Ihr vollständiger Name</label><input id="sign-name" x-model="name" required minlength="2" maxlength="200" autocomplete="name"></div>
                                 <div class="row wrap mb"><label class="row"><input type="radio" x-model="method" value="typed">Mit Namen unterschreiben</label><label class="row"><input type="radio" x-model="method" value="drawn">Unterschrift zeichnen</label></div>
                                 <div x-show="method==='typed'" class="signed-name" x-text="name||'Ihre Unterschrift'"></div>
-                                <div x-show="method==='drawn'"><canvas x-ref="signatureCanvas" class="signature-pad" aria-label="Unterschrift zeichnen" @pointerdown="startDraw($event)" @pointermove="draw($event)" @pointerup="endDraw()" @pointercancel="endDraw()"></canvas><button type="button" class="btn-link" style="font-size:11px;margin-top:8px" @click="clearDrawing()">Neu zeichnen</button></div>
+                                <div x-show="method==='drawn'"><canvas x-ref="signatureCanvas" class="signature-pad" aria-label="Unterschrift zeichnen" @pointerdown="startDraw($event)" @pointermove="draw($event)" @pointerup="endDraw()" @pointercancel="endDraw()"></canvas><button type="button" class="btn-link" style="font-size:calc(11px * var(--document-font-scale, 1));margin-top:8px" @click="clearDrawing()">Neu zeichnen</button></div>
                                 <label class="consent-label"><input type="checkbox" x-model="consent" required><span>{{ \App\Services\ProposalWorkflow::CONSENT }}</span></label>
                                 <button class="btn btn-primary" style="width:100%" :disabled="pending||selectionError||submitting||!consent"><span x-text="submitting?'Wird abgeschlossen …':'Angebot verbindlich annehmen'"></span><i data-lucide="arrow-right"></i></button>
                                 <p class="field-help" style="margin-top:13px">Mit der Annahme werden Dokumentstand, Auswahl, Zeitpunkt und technische Nachweisdaten gespeichert. Sie können anschließend eine Kopie herunterladen.</p>
@@ -93,7 +100,7 @@ $cover=$snapshot['content']['cover'];
             @endforeach
             <div class="doc-actionbar"><span class="small muted">{{ $snapshot['number'] }}</span><div class="row wrap">
                 @if($canSign)<button class="btn-link" style="font-size:11px;color:#9c8f86" @click="declineOpen=true">Angebot ablehnen</button>@endif
-                @if(!$isTemplatePreview && (!$recipient || $snapshot['brand']['pdf_enabled']))<a class="btn btn-sm" href="{{ $recipient?route('public.pdf',$recipient->token):route('proposals.pdf',$proposal) }}"><i data-lucide="download"></i>PDF herunterladen</a>@endif
+                @if(!$isTemplatePreview && (!$recipient || $proposal->canDownloadCustomerPdf()))<a class="btn btn-sm" href="{{ $recipient?route('public.pdf',$recipient->token):route('proposals.pdf',$proposal) }}"><i data-lucide="download"></i>PDF herunterladen</a>@endif
             </div></div>
         </div><footer class="public-footer">{{ $snapshot['brand']['company'] }} · Für {{ $snapshot['customer']['company'] }}<br>@if($recipient)Beim Lesen werden Aufrufe und aktive Betrachtungszeiten erfasst.@elseIn dieser Vorschau werden keine Aufrufe erfasst.@endif</footer>
     </main>

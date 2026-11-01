@@ -19,6 +19,13 @@ class Proposal extends Model
     public function getDisplayCurrencyAttribute(): string { return $this->publishedVersion?->snapshot['currency'] ?? $this->currency; }
     public function isExpired(): bool { return $this->status === 'open' && (bool) $this->published_expires_at?->isPast(); }
     public function editable(): bool { return !in_array($this->status, ['accepted', 'declined']) && !$this->archived_at; }
+    public function canDownloadCustomerPdf(): bool
+    {
+        return $this->status === 'accepted'
+            && $this->signature?->signed_at !== null
+            && $this->signature->proposal_version_id === $this->published_version_id
+            && (bool) ($this->publishedVersion?->snapshot['brand']['pdf_enabled'] ?? false);
+    }
     public function getStatusLabelAttribute(): string
     {
         if ($this->archived_at) return 'Archiviert';

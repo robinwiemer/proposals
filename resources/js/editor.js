@@ -1,14 +1,44 @@
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Sortable from 'sortablejs';
+import Alpine from 'alpinejs';
 import { billingLabels, lineAmounts, totalsByPeriod } from './pricing.js';
 
 const uuid = () => globalThis.crypto?.randomUUID?.() || 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,12);
 const clone = object => JSON.parse(JSON.stringify(object));
 const blockLabels = {text:'Text',image:'Bild',split:'Text & Bild',video:'Video',pricing:'Preistabelle',signature:'Unterschrift'};
+const layoutDragType = 'application/x-proposals-layout';
+function layoutDragOptions() {
+    return {
+        // A Sortable clone must not mount Alpine/Tiptap a second time. The
+        // attribute is copied into both native clones and touch previews.
+        onChoose: event=>Alpine.mutateDom(()=>event.item.setAttribute('x-ignore','')),
+        onUnchoose: event=>Alpine.mutateDom(()=>event.item.removeAttribute('x-ignore')),
+        onClone: event=>event.clone.setAttribute('x-ignore',''),
+        setData(dataTransfer) {
+            dataTransfer.setData(layoutDragType,'move');
+            dataTransfer.setData('text/plain','');
+        },
+    };
+}
+function preventLayoutDrop(view,event) {
+    if(!Sortable.active?.el.closest('.editor-layout') && !Array.from(event.dataTransfer?.types||[]).includes(layoutDragType))return false;
+    event.preventDefault();
+    // Let the event bubble to Sortable so it can finish and clean up the drag.
+    return true;
+}
 function restoreOrder(event,selector) {
+    if(!Number.isInteger(event.oldDraggableIndex))return;
     const others=[...event.from.children].filter(element=>element.matches(selector)&&element!==event.item);
-    event.from.insertBefore(event.item,others[event.oldDraggableIndex]||null);
+    const next=others[event.oldDraggableIndex]||null;
+    if(event.item.nextElementSibling!==next)Alpine.mutateDom(()=>event.from.insertBefore(event.item,next));
+}
+function reordered(items,event) {
+    const from=event.oldDraggableIndex,to=event.newDraggableIndex;
+    if(event.from!==event.to || !Number.isInteger(from) || !Number.isInteger(to) || from===to || from<0 || to<0 || from>=items.length || to>=items.length)return null;
+    const result=[...items];
+    result.splice(to,0,result.splice(from,1)[0]);
+    return result;
 }
 
 export function editorComponent() {
@@ -32,14 +62,19 @@ export function editorComponent() {
         sortables() {
             if(destroyed)return;
             sectionSortable?.destroy(); blockSortable?.destroy();
-            if(this.$refs.sectionList) sectionSortable=Sortable.create(this.$refs.sectionList,{animation:150,handle:'.handle',draggable:'.section-link',onEnd:event=>{
+            if(this.$refs.sectionList) sectionSortable=Sortable.create(this.$refs.sectionList,{...layoutDragOptions(),animation:150,handle:'.handle',draggable:'.section-link',onEnd:event=>{
                 restoreOrder(event,'.section-link');
-                const current=this.section?.id; this.content.sections.splice(event.newDraggableIndex,0,this.content.sections.splice(event.oldDraggableIndex,1)[0]);
-                this.activeSection=this.content.sections.findIndex(s=>s.id===current); this.changed();
+                const sections=reordered(this.content.sections,event);
+                if(!sections)return;
+                const current=this.section?.id;
+                this.content.sections=sections;
+                this.activeSection=sections.findIndex(s=>s.id===current); this.changed();
             }});
-            if(this.$refs.blocks) blockSortable=Sortable.create(this.$refs.blocks,{animation:150,handle:'.block-handle',draggable:'.editor-block',onEnd:event=>{
+            if(this.$refs.blocks) blockSortable=Sortable.create(this.$refs.blocks,{...layoutDragOptions(),animation:0,handle:'.block-handle',draggable:'.editor-block',onEnd:event=>{
                 restoreOrder(event,'.editor-block');
-                this.section.blocks.splice(event.newDraggableIndex,0,this.section.blocks.splice(event.oldDraggableIndex,1)[0]);this.changed();
+                const blocks=reordered(this.section.blocks,event);
+                if(!blocks)return;
+                this.section.blocks=blocks;this.changed();
             }});
             window.proposalsIcons?.();
         },
@@ -90,7 +125,11 @@ export function editorComponent() {
         async upload(event,target,field='asset_id') {this.uploading=true;this.error='';try{target[field]=(await window.proposalsUpload(event.target.files[0])).id;this.changed();}catch(e){this.error=e.message;}finally{this.uploading=false;}},
         imageUrl(id) {return id?'/bilder/'+id:'';},
         imageStyle(block) {const height=Number(block.image_height);return Number.isInteger(height)&&height>=1&&height<=3000?{height:height+'px',maxHeight:'none',objectFit:'cover'}:{};},
-        coverStyle() {return {'--cover-color':this.content.cover.color,backgroundImage:this.content.design!=='studio'&&this.content.cover.asset_id?'linear-gradient(#00000030,#00000050),url('+this.imageUrl(this.content.cover.asset_id)+')':''};},
+        coverStyle() {
+            const {color,asset_id}=this.content.cover;
+            const [red,green,blue]=color.slice(1).match(/.{2}/g).map(value=>parseInt(value,16));
+            return {'--cover-color':color,'--cover-ink':(red*299+green*587+blue*114)/1000>=150?'#222222':'#ffffff',backgroundImage:asset_id?'linear-gradient(#00000066,#00000088),url('+this.imageUrl(asset_id)+')':''};
+        },
         blockLabel(type) {return blockLabels[type]||type;},
         money(value) {return new Intl.NumberFormat('de-DE',{style:'currency',currency:this.meta.currency||this.defaultCurrency||'EUR'}).format(value);},
         billingLabels,
@@ -132,7 +171,7 @@ export function editorComponent() {
 export function richEditorComponent(block,onChange) {
     let editor;
     return {
-        init(){editor=new Editor({element:this.$refs.text,extensions:[StarterKit.configure({heading:{levels:[2,3]},link:{openOnClick:false}})],content:block.html||'<p></p>',onUpdate:({editor})=>{block.html=editor.getHTML();onChange();}});},
+        init(){editor=new Editor({element:this.$refs.text,extensions:[StarterKit.configure({heading:{levels:[2,3]},link:{openOnClick:false}})],content:block.html||'<p></p>',editorProps:{handleDOMEvents:{dragenter:preventLayoutDrop,dragover:preventLayoutDrop,drop:preventLayoutDrop}},onUpdate:({editor})=>{block.html=editor.getHTML();onChange();}});},
         destroy(){editor?.destroy();},
         command(command){
             const chain=editor.chain().focus();

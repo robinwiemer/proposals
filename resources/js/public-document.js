@@ -3,25 +3,28 @@ import { totalsByPeriod } from './pricing.js';
 const eventId=()=>crypto.randomUUID?.()||'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)});
 export function publicDocument() {
     let timer,observer,hashChange,lastTick=Date.now(),activeSection=null,canvas,context,drawing=false,lastPoint=null,changeNumber=0,inFlight=false;
+    const visibleSections=new Map();
     const config=JSON.parse(document.getElementById('document-config').textContent);
     return {
         ...config, pending:false, error:'', selectionError:false, consent:false, name:config.recipientName||'',
         method:'typed', hasDrawing:false, submitting:false, declineOpen:false, reason:'',
         currentPanel:'cover',
+        get showCover() { return this.currentPanel==='cover'; },
         init() {
-            if(!this.continuousScroll) {
-                hashChange=()=>this.showPanel();
-                window.addEventListener('hashchange',hashChange);
-                this.showPanel(Boolean(window.location.hash));
-            }
+            hashChange=()=>this.showPanel();
+            window.addEventListener('hashchange',hashChange);
+            this.showPanel(Boolean(window.location.hash));
             if(this.track) {
                 this.trackEvent('opened');
                 if(this.continuousScroll) {
-                    const visible=new Map();
-                    observer=new IntersectionObserver(entries=>{entries.forEach(entry=>visible.set(entry.target.id,entry.isIntersecting?entry.intersectionRatio:0));activeSection=[...visible.entries()].filter(([,ratio])=>ratio>0).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;},{threshold:[0,.1,.25,.5,.75,1]});
-                    this.$root.querySelectorAll('[data-section]').forEach(element=>observer.observe(element));
+                    observer=new IntersectionObserver(entries=>{
+                        if(this.showCover)return;
+                        entries.forEach(entry=>visibleSections.set(entry.target.id,entry.isIntersecting?entry.intersectionRatio:0));
+                        activeSection=[...visibleSections.entries()].filter(([,ratio])=>ratio>0).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+                    },{threshold:[0,.1,.25,.5,.75,1]});
+                    this.observeSections();
                 }
-                timer=setInterval(()=>{const now=Date.now();const seconds=Math.min(30,Math.round((now-lastTick)/1000));lastTick=now;if(!document.hidden&&document.hasFocus()&&activeSection&&seconds>0)this.trackEvent('section',{section_id:activeSection.replace('section-',''),seconds});},15000);
+                timer=setInterval(()=>{const now=Date.now();const seconds=Math.min(30,Math.round((now-lastTick)/1000));lastTick=now;if(!this.showCover&&!document.hidden&&document.hasFocus()&&activeSection&&seconds>0)this.trackEvent('section',{section_id:activeSection.replace('section-',''),seconds});},15000);
             }
             this.$nextTick(()=>{
                 canvas=this.$refs.signatureCanvas;
@@ -29,8 +32,14 @@ export function publicDocument() {
             });
         },
         destroy(){clearInterval(timer);observer?.disconnect();if(hashChange)window.removeEventListener('hashchange',hashChange);},
+        observeSections() {
+            observer?.disconnect();visibleSections.clear();
+            this.$nextTick(()=>{
+                if(!this.showCover)this.$root.querySelectorAll('[data-section]').forEach(element=>observer?.observe(element));
+            });
+        },
         navigate(event) {
-            if(this.continuousScroll || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
+            if(event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
             event.preventDefault();
             const hash=event.currentTarget.hash;
             if(window.location.hash!==hash)window.history.pushState(null,'',hash);
@@ -44,7 +53,8 @@ export function publicDocument() {
             if(!target)return;
             const panel=target.closest('[data-document-panel]');
             this.currentPanel=panel.id;
-            activeSection=panel.hasAttribute('data-section')?panel.id:null;
+            activeSection=!this.continuousScroll&&panel.hasAttribute('data-section')?panel.id:null;
+            if(this.continuousScroll)this.observeSections();
             lastTick=Date.now();
             if(scroll)this.$nextTick(()=>{
                 target.scrollIntoView({behavior:'instant',block:'start'});

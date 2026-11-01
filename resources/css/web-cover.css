@@ -1,0 +1,42 @@
+/* Web covers are independent of the portrait composition used by the PDF. */
+.web-cover {
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    padding: clamp(56px, 8vw, 120px);
+    background-color: var(--cover-color, #183f3b);
+    background-size: cover;
+    background-position: 60% center;
+    color: var(--cover-ink, #fff);
+    overflow-wrap: anywhere;
+}
+
+.web-cover--image { color: #fff; }
+.web-cover-copy { width: 100%; max-width: 900px; }
+.web-cover-logo { display: block; width: auto; max-width: min(200px, 70%); max-height: 100px; object-fit: contain; margin-bottom: clamp(28px, 4vw, 52px); }
+.web-cover--image.design-studio .web-cover-logo,
+.design-studio .web-cover--image .web-cover-logo { filter: brightness(0) invert(1); }
+.web-cover h1 { color: inherit; font-size: clamp(32px, 4.5vw, 72px); font-weight: 500; line-height: 1.12; letter-spacing: -.035em; margin: 0; }
+.web-cover p { color: inherit; max-width: 720px; font-size: clamp(16px, 1.5vw, 22px); line-height: 1.6; margin: 24px 0 0; white-space: pre-line; }
+.web-cover-open { display: inline-flex; align-items: center; justify-content: center; gap: 24px; min-height: 48px; margin-top: 36px; padding: 14px 24px; border: 1px solid currentColor; border-radius: 4px; color: inherit; font-size: 15px; font-weight: 600; text-decoration: none; }
+.web-cover-open:hover { background: #ffffff20; }
+.web-cover-open:focus-visible { outline: 3px solid currentColor; outline-offset: 5px; }
+.design-studio .web-cover-open { background: #ffcc3e; border-color: #ffcc3e; color: #222; }
+.design-studio .web-cover-open:hover { background: #ffda70; }
+
+.web-cover--editor { min-height: 420px; padding: clamp(28px, 4vw, 60px); cursor: pointer; }
+.web-cover--editor h1 { font-size: clamp(28px, 3vw, 46px); }
+.web-cover--editor p { font-size: 16px; }
+
+@media (max-width: 760px) {
+    .web-cover { padding: 64px 24px; }
+    .public-shell--preview .web-cover { padding-top: 112px; }
+    .web-cover--editor { min-height: 360px; padding: 32px 24px; }
+}
+
+@media print {
+    .web-cover { min-height: 0; page-break-after: always; }
+    .web-cover-open { display: none; }
+}

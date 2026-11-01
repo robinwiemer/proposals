@@ -15,10 +15,12 @@ class DocumentContent
     {
         $rules = [
             'design' => 'sometimes|in:standard,studio',
-            'cover' => 'required|array:title,subtitle,color,asset_id,logo_asset_id',
+            'font_scale' => 'sometimes|integer|min:80|max:140',
+            'cover' => 'required|array:title,subtitle,color,asset_id,web_asset_id,logo_asset_id',
             'cover.title' => 'present|string|max:250', 'cover.subtitle' => 'nullable|string|max:600',
             'cover.color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'cover.asset_id' => 'nullable|uuid|exists:assets,id',
+            'cover.web_asset_id' => 'nullable|uuid|exists:assets,id',
             'cover.logo_asset_id' => 'nullable|uuid|exists:assets,id',
             'sections' => 'required|array|min:1|max:30',
             'sections.*' => 'array:id,title,blocks',
@@ -54,6 +56,8 @@ class DocumentContent
             'sections.*.blocks.*.items.*.discount_value' => 'required|numeric|min:0|max:99999999.99|decimal:0,2',
         ];
         Validator::make($content, $rules)->validate();
+        $content = $this->withSharedCover($content);
+        if (isset($content['font_scale'])) $content['font_scale'] = (int) $content['font_scale'];
         $sanitizer = new HtmlSanitizer((new HtmlSanitizerConfig())->allowSafeElements()
             ->dropElement('img')->dropElement('video')->dropElement('audio')
             ->allowLinkSchemes(['https', 'http', 'mailto'])
@@ -73,6 +77,11 @@ class DocumentContent
             }
         }
         return $content;
+    }
+
+    public static function fontScale(array $content): float
+    {
+        return max(80, min(140, (int) ($content['font_scale'] ?? 100))) / 100;
     }
 
     public function videoEmbed(?string $url): ?string
@@ -125,11 +134,49 @@ class DocumentContent
 
     public function assetIds(array $snapshot): array
     {
-        $ids = [$snapshot['brand']['logo'] ?? null, $snapshot['content']['cover']['asset_id'] ?? null, $snapshot['content']['cover']['logo_asset_id'] ?? null];
+        $ids = [$snapshot['brand']['logo'] ?? null, $snapshot['content']['cover']['asset_id'] ?? null, $snapshot['content']['cover']['web_asset_id'] ?? null, $snapshot['content']['cover']['logo_asset_id'] ?? null];
         foreach ($snapshot['content']['sections'] ?? [] as $section) {
             foreach ($section['blocks'] as $block) $ids[] = $block['asset_id'] ?? null;
         }
         return array_values(array_unique(array_filter($ids)));
+    }
+
+    public function withSharedCover(array $content): array
+    {
+        $content['cover']['asset_id'] = $this->coverAssetId($content);
+        unset($content['cover']['web_asset_id']);
+        return $content;
+    }
+
+    public function coverAssetId(array $content): ?string
+    {
+        $cover = $content['cover'];
+        // Read the short-lived separate-image format, but only save one source.
+        if (array_key_exists('web_asset_id', $cover)) return $cover['web_asset_id'];
+
+        $assetId = $cover['asset_id'] ?? null;
+        if (!$assetId || ($content['design'] ?? 'standard') !== 'studio') return $assetId;
+
+        if (!$this->isLegacyStudioCover($assetId)) return $assetId;
+
+        // Legacy snapshots already contain this photo in their body. Never add
+        // access to an asset outside the published document or rewrite it.
+        $photoPath = 'assets/studio/'.hash_file('sha256', resource_path('templates/studio/images/console.jpeg')).'.jpeg';
+        return Asset::whereIn('id', $this->assetIds(['content' => $content]))
+            ->where('path', $photoPath)->value('id') ?? $assetId;
+    }
+
+    public function isLegacyStudioCover(?string $assetId): bool
+    {
+        if (!$assetId) return false;
+        $path = 'assets/studio/'.hash_file('sha256', resource_path('templates/studio/images/cover.jpeg')).'.jpeg';
+        return Asset::whereKey($assetId)->value('path') === $path;
+    }
+
+    public static function coverTextColor(string $color): string
+    {
+        [$red, $green, $blue] = sscanf($color, '#%2x%2x%2x');
+        return ($red * 299 + $green * 587 + $blue * 114) / 1000 >= 150 ? '#222222' : '#ffffff';
     }
 
     public static function blank(string $title = '{{angebot}}'): array

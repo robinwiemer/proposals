@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 use App\Models\{Asset, ProposalEvent};
 use App\Services\{DocumentContent, DocumentRenderer, ProposalWorkflow};
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class PublicProposalController extends Controller
@@ -84,6 +83,6 @@ class PublicProposalController extends Controller
     {
         $recipient = $workflow->resolve($token);
         abort_unless(in_array($asset->id, $documents->assetIds($recipient->proposal->publishedVersion->snapshot), true), 404);
-        return Storage::disk('local')->response($asset->path, null, ['Content-Type' => $asset->mime]);
+        return $asset->storage()->response($asset->path, null, ['Content-Type' => $asset->mime]);
     }
 }

@@ -305,6 +305,7 @@ class ProposalWorkflowTest extends TestCase
         );
         $this->proposal->update(['content'=>$content]);
         [$version,$recipient]=$this->publish();
+        $this->postJson(route('public.accept',$recipient->token),$this->acceptance($version->id))->assertOk();
         $response=$this->get(route('public.pdf',$recipient->token))->assertOk();
         $bytes=$response->getContent();
         $this->assertStringStartsWith('%PDF-',$bytes);

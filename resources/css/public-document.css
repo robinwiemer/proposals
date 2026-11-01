@@ -13,6 +13,7 @@
     min-height: 100svh;
     margin: 0;
 }
+.public-shell.public-shell--cover { grid-template-columns: minmax(0, 1fr); }
 
 .document-sidebar {
     position: sticky;
@@ -52,25 +53,6 @@
 .document-main { min-width: 0; padding: 0; }
 .document-sheet { min-width: 0; background: #fff; }
 
-/* Browser-filling covers; the editor and PDF keep their own page dimensions. */
-.public-body .document-cover {
-    min-height: max(560px, 100vh);
-    min-height: max(560px, 100svh);
-    padding: clamp(40px, 6vw, 96px) var(--document-gutter);
-}
-
-.public-body .document-cover h1 {
-    max-width: 900px;
-    font-size: clamp(32px, 4.5vw, 72px);
-    overflow-wrap: anywhere;
-}
-
-.public-body .document-cover p { max-width: 720px; font-size: clamp(16px, 1.4vw, 22px); }
-.public-body .design-studio .document-cover { aspect-ratio: auto; }
-.public-body .studio-cover-art { height: 100%; object-fit: cover; object-position: center; }
-.public-body .studio-cover-logo { width: min(200px, 55%); margin-bottom: 40px; }
-.public-body .design-studio .document-cover p { margin-top: 32px; }
-
 .public-block,
 .public-body .design-studio .public-block {
     padding: 40px var(--document-text-gutter);
@@ -85,10 +67,11 @@
 .public-shell--sections [data-document-panel] { scroll-margin-top: 0; }
 .public-section + .public-section { border-top: 1px solid #f1f4f0; }
 .public-body .design-studio .public-section + .public-section { margin-top: 0; border-top: 0; }
-.section-caption { padding: 32px var(--document-text-gutter) 0; color: var(--muted); font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; }
+.section-caption { padding: 32px var(--document-text-gutter) 0; color: var(--muted); font-size: calc(10px * var(--document-font-scale, 1)); letter-spacing: 1.5px; text-transform: uppercase; }
 
 .public-footer { padding: 24px var(--document-gutter); color: var(--muted); font-size: 11px; text-align: center; overflow-wrap: anywhere; }
-.preview-banner { padding: 10px 16px; background: #e6eee8; color: #547760; font-size: 11px; text-align: center; }
+.preview-banner { position: fixed; top: 12px; right: 12px; z-index: 25; max-width: calc(100% - 24px); padding: 8px 12px; border-radius: 4px; background: #e6eee8; color: #547760; font-size: 11px; text-align: center; box-shadow: 0 2px 12px #00000015; }
+.public-shell--preview .document-main { padding-top: 52px; }
 .public-status { padding: 20px var(--document-gutter); background: #e8f4e8; color: #507a54; border-bottom: 1px solid #d3e6d3; }
 .document-main > .notice { margin: 16px var(--document-gutter); }
 
@@ -121,6 +104,7 @@
     .document-sidebar .sidebar-bottom { display: none; }
     .public-shell--sections .document-sidebar { position: sticky; top: 0; z-index: 20; max-height: 50svh; }
     .public-shell--sections [data-document-panel], .public-shell--sections #acceptance { scroll-margin-top: 130px; }
+    .public-shell #cover { scroll-margin-top: 0; }
     .public-block, .public-body .design-studio .public-block { padding-block: 28px; }
     .public-body .public-block.block-layout-full-bleed { padding: 0; }
     .doc-actionbar { padding-block: 12px; }
@@ -134,6 +118,7 @@
 @media print {
     .public-shell { display: block; }
     .public-shell [data-document-panel] { display: block !important; }
+    .public-shell .document-main { display: block !important; padding-top: 0; }
     .public-shell--sections .public-section { min-height: 0; }
     .document-sidebar, .doc-actionbar, .preview-banner { display: none; }
 }

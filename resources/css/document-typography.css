@@ -1,0 +1,10 @@
+/* Scale section text; covers, navigation and editor controls keep their own sizes. */
+.editor-block, .public-block { font-size: calc(14px * var(--document-font-scale, 1)); }
+:where(.editor-block, .public-block) h1 { font-size: calc(28px * var(--document-font-scale, 1)); }
+:where(.editor-block, .public-block) h2 { font-size: calc(19px * var(--document-font-scale, 1)); }
+:where(.editor-block, .public-block) h3 { font-size: calc(15px * var(--document-font-scale, 1)); }
+:where(.editor-block, .public-block) :is(small, .small, label, .btn, .btn-link, .media-placeholder, .notice) { font-size: calc(12px * var(--document-font-scale, 1)); }
+:where(.editor-block, .public-block) :is(.field-help, .mono, .consent-label) { font-size: calc(11px * var(--document-font-scale, 1)); }
+.signature-form #sign-name { font-size: calc(13px * var(--document-font-scale, 1)); }
+.editor-block .block-actions { font-size: 14px; }
+

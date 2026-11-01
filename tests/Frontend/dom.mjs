@@ -22,11 +22,11 @@ if (!mode) {
     });
     console.log('✓ Preistabellen: Server-/Editor-Summen, Dezimalmengen, Rabatte und Abrechnungsintervalle');
     await build({
-        entryPoints: ['resources/js/app.js'], bundle: true, splitting: true,
+        entryPoints: { app: 'resources/js/app.js', 'editor-test-support': 'tests/Frontend/editor-test-support.js' }, bundle: true, splitting: true,
         format: 'esm', platform: 'browser', target: 'es2022',
         outdir: fixtures + '/js', logLevel: 'silent',
     });
-    for (const page of ['settings', 'editor', 'public', 'public-scroll', 'public-deep-link', 'public-invalid-hash', 'studio', 'delete', 'template-editor', 'template-preview']) {
+    for (const page of ['settings', 'editor', 'editor-drag', 'editor-typography', 'public', 'public-scroll', 'public-deep-link', 'public-scroll-deep-link', 'public-invalid-hash', 'public-tracking', 'public-scroll-tracking', 'studio', 'delete', 'template-editor', 'template-preview']) {
         execFileSync(process.execPath, [import.meta.filename, page], { stdio: 'inherit' });
     }
     process.exit(0);
@@ -35,8 +35,8 @@ if (!mode) {
 const errors = [];
 const virtualConsole = new VirtualConsole();
 virtualConsole.on('jsdomError', error => errors.push(error.message));
-const fixture = mode === 'studio' ? 'michael-paul/editor' : ['public-deep-link', 'public-invalid-hash'].includes(mode) ? 'public' : mode;
-const initialHash = mode === 'public-deep-link' ? '#acceptance' : mode === 'public-invalid-hash' ? '#%E0%A4%A' : '';
+const fixture = mode === 'editor-typography' ? 'template-editor' : ['studio', 'editor-drag'].includes(mode) ? 'michael-paul/editor' : mode.startsWith('public-scroll') ? 'public-scroll' : mode.startsWith('public') ? 'public' : mode;
+const initialHash = mode.endsWith('deep-link') ? '#acceptance' : mode === 'public-invalid-hash' ? '#%E0%A4%A' : '';
 const dom = new JSDOM(await readFile(`${fixtures}/${fixture}.html`, 'utf8'), {
     url: 'http://proposals:8888/' + initialHash, pretendToBeVisual: true, virtualConsole,
 });
@@ -56,16 +56,33 @@ const calls = [];
 let conflict = false;
 let initialTotals;
 const isDocument = mode.startsWith('public') || mode === 'template-preview';
+const tracking = mode.endsWith('tracking');
+let trackingInterval, trackingObserver, trackingClock = Date.now();
+if (tracking) {
+    const nativeInterval = globalThis.setInterval;
+    globalThis.setInterval = (callback, delay, ...args) => {
+        if (delay === 15000) { trackingInterval = callback; return 0; }
+        return nativeInterval(callback, delay, ...args);
+    };
+    Date.now = () => trackingClock;
+    document.hasFocus = () => true;
+    globalThis.IntersectionObserver = class {
+        constructor(callback) { this.callback = callback; this.targets = []; trackingObserver = this; }
+        observe(target) { this.targets.push(target); }
+        disconnect() { this.targets = []; }
+    };
+}
 if (isDocument) {
     const config = document.getElementById('document-config');
     const data = JSON.parse(config.textContent);
-    data.track = false;
+    data.track = tracking;
     initialTotals = structuredClone(data.totals);
     config.textContent = JSON.stringify(data);
 }
 globalThis.fetch = async (url, options) => {
     const body = JSON.parse(options.body);
     calls.push({ url, body });
+    if (body.type) return { ok: true, status: 204 };
     let result;
     if (!isDocument) {
         result = conflict ? { message: 'Speicherkonflikt' } : { revision: body.revision + 1, saved_at: '12:00:00' };
@@ -144,6 +161,59 @@ if (mode === 'delete') {
 }
 const root = document.querySelector(isDocument ? '.public-shell' : '.editor-layout');
 const state = window.Alpine.$data(root);
+if (mode === 'editor-typography') {
+    const section = root.querySelector('[x-ref="blocks"]');
+    const cover = root.querySelector('.web-cover');
+    const slider = document.getElementById('document-font-scale');
+    const output = document.querySelector('output[for="document-font-scale"]');
+    const reset = [...root.querySelectorAll('button')].find(button => button.textContent.includes('Auf 100 % zurücksetzen'));
+    const originalSections = JSON.stringify(state.content.sections);
+    const textEditor = root.querySelector('.tiptap');
+    assert.equal(slider.value, '100', 'Legacy templates start at the original font size');
+    assert.equal(section.style.getPropertyValue('--document-font-scale'), '1');
+    assert.equal(state.dirty, false, 'Opening the editor does not save a new default');
+    state.inspector = 'document';
+    await tick();
+    slider.focus();
+    for (const value of [140, 80, 125]) {
+        slider.value = String(value);
+        slider.dispatchEvent(new window.Event('input', { bubbles: true }));
+        await tick();
+        assert.equal(output.textContent, `${value} %`);
+        assert.equal(section.style.getPropertyValue('--document-font-scale'), String(value / 100), 'Section preview uses the selected scale');
+        assert.equal(cover.closest('[style*="--document-font-scale"]'), null, 'Cover never inherits the section font scale');
+        assert.equal(document.activeElement, slider, 'Keyboard focus remains on the size control');
+        await state.save();
+        assert.equal(calls.at(-1).body.content.font_scale, value);
+    }
+    reset.click();
+    await tick();
+    assert.equal(slider.value, '100');
+    assert.equal(section.style.getPropertyValue('--document-font-scale'), '1');
+    assert.equal(reset.disabled, true);
+    await state.save();
+    assert.equal(calls.at(-1).body.content.font_scale, 100);
+    assert.equal(JSON.stringify(state.content.sections), originalSections, 'Scaling never changes text or block data');
+    assert.equal(root.querySelector('.tiptap'), textEditor, 'Scaling does not recreate rich-text editors');
+    assert.equal(root.style.getPropertyValue('--document-font-scale'), '', 'Editor UI is outside the scaling scope');
+    root.remove();
+    await tick();
+    assert.deepEqual(errors, []);
+    dom.window.close();
+    console.log('✓ Schriftgröße für Sektionen: festes Titelbild, Vorschau, Speichern, Rücksetzen und Tastaturfokus');
+    process.exit(0);
+}
+if (mode === 'editor-drag') {
+    const { runEditorDragTests } = await import('./editor-drag.mjs');
+    const { Sortable } = await import(pathToFileURL(`${fixtures}/js/editor-test-support.js`).href);
+    await runEditorDragTests({ state, root, Sortable, window, tick, calls });
+    root.remove();
+    await tick();
+    assert.deepEqual(errors, [], 'No editor runtime errors during drag and drop');
+    dom.window.close();
+    console.log('✓ Drag & Drop: keine Texteinschübe, stabile Editoren, Reihenfolge und gespeicherte Inhalte');
+    process.exit(0);
+}
 const openPanel = async element => {
     const panel = element.closest('[data-document-panel]');
     document.querySelector(`.document-sidebar a[href="#${panel.id}"]`).click();
@@ -151,41 +221,91 @@ const openPanel = async element => {
     return panel;
 };
 if (isDocument) {
+    assert.equal(root.querySelector('.doc-actionbar a[href$="/pdf"]'), null, 'Unsigned customer documents have no PDF download link');
     const panels = [...document.querySelectorAll('[data-document-panel]')];
+    assert.equal(panels[0].closest('[style*="--document-font-scale"]'), null, 'Public cover is outside the section typography scope');
+    for (const section of panels.slice(1)) assert.equal(section.style.getPropertyValue('--document-font-scale'), '1');
     const visiblePanels = () => panels.filter(panel => panel.style.display !== 'none');
-    if (mode === 'public-scroll') {
-        assert.equal(state.continuousScroll, true);
-        assert.equal(visiblePanels().length, panels.length, 'Scrolling mode keeps all sections visible');
-        await openPanel(panels[1]);
-        assert.equal(visiblePanels().length, panels.length, 'Menu links preserve continuous scrolling');
-    } else {
-        const initialPanel = mode === 'public-deep-link' ? document.getElementById('acceptance').closest('[data-document-panel]') : panels[0];
-        assert.deepEqual(visiblePanels(), [initialPanel], 'Only the cover or deep-linked section is visible');
-        const firstSection = panels[1];
-        const lastSection = panels.at(-1);
-        await openPanel(firstSection);
-        assert.deepEqual(visiblePanels(), [firstSection], 'Menu switches to one section');
-        assert.equal(document.activeElement, firstSection, 'Keyboard focus follows the selected section');
-        assert.equal(scrolledPanels.at(-1), firstSection.id, 'Section opens at the top');
-        assert.equal(document.querySelector('.document-sidebar [aria-current="page"]').hash, '#' + firstSection.id);
-        await openPanel(lastSection);
-        assert.deepEqual(visiblePanels(), [lastSection]);
-        window.history.back();
-        await tick();
-        assert.deepEqual(visiblePanels(), [firstSection], 'Browser Back restores the previous section');
-        window.history.forward();
-        await tick();
-        assert.deepEqual(visiblePanels(), [lastSection], 'Browser Forward restores the next section');
-        window.location.hash = '#acceptance';
-        await tick();
-        assert.deepEqual(visiblePanels(), [document.getElementById('acceptance').closest('[data-document-panel]')], 'Nested anchors reveal their section');
-        window.location.hash = '#missing-section';
-        await tick();
-        assert.deepEqual(visiblePanels(), [panels[0]], 'Unknown anchors fall back to the cover');
+    const firstSection = panels[1], lastSection = panels.at(-1);
+    const expectCover = () => {
+        assert.equal(state.showCover, true);
+        assert.deepEqual(visiblePanels(), [panels[0]], 'Cover is the only visible panel');
+        assert.equal(document.querySelector('.document-sidebar').style.display, 'none', 'Cover hides navigation');
+        assert.equal(document.querySelector('.document-main').style.display, 'none', 'Cover hides content, download and footer');
+        assert.ok(root.classList.contains('public-shell--cover'), 'Cover occupies the full grid width');
+    };
+    const expectSection = section => {
+        assert.equal(state.showCover, false);
+        assert.equal(state.currentPanel, section.id);
+        assert.deepEqual(visiblePanels(), state.continuousScroll ? panels.slice(1) : [section]);
+        assert.notEqual(document.querySelector('.document-sidebar').style.display, 'none');
+        assert.notEqual(document.querySelector('.document-main').style.display, 'none');
+        assert.ok(!root.classList.contains('public-shell--cover'));
+        assert.equal(document.activeElement, section, 'Keyboard focus follows the selected section');
+    };
+    if (mode.endsWith('deep-link')) {
+        expectSection(document.getElementById('acceptance').closest('[data-document-panel]'));
+        assert.equal(scrolledPanels.at(-1), 'acceptance');
         await openPanel(panels[0]);
-        assert.deepEqual(visiblePanels(), [panels[0]], 'Cover remains reachable through the menu');
     }
+    expectCover();
+    document.querySelector('.web-cover-open').click();
+    await tick();
+    expectSection(firstSection);
+    assert.equal(scrolledPanels.at(-1), firstSection.id);
+    window.history.back();
+    await tick();
+    expectCover();
+    window.history.forward();
+    await tick();
+    expectSection(firstSection);
+    await openPanel(lastSection);
+    expectSection(lastSection);
+    window.history.back();
+    await tick();
+    expectSection(firstSection);
+    window.history.forward();
+    await tick();
+    expectSection(lastSection);
+    window.location.hash = '#acceptance';
+    await tick();
+    expectSection(document.getElementById('acceptance').closest('[data-document-panel]'));
+    window.location.hash = '#missing-section';
+    await tick();
+    expectCover();
+    await openPanel(firstSection);
+    await openPanel(panels[0]);
+    expectCover();
     console.log(`✓ Navigation (${mode}): Sichtbarkeit, Menü, Direktlinks und Browser-Verlauf`);
+}
+if (tracking) {
+    const firstSection = document.querySelector('[data-section]');
+    const step = async () => { trackingClock += 16000; trackingInterval(); await tick(); };
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].body.type, 'opened');
+    await step();
+    assert.equal(calls.length, 1, 'Cover must not count as time in a section');
+    document.querySelector('.web-cover-open').click();
+    await tick();
+    if (trackingObserver) {
+        assert.ok(trackingObserver.targets.includes(firstSection));
+        trackingObserver.callback([{ target: firstSection, isIntersecting: true, intersectionRatio: 1 }]);
+    }
+    await step();
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].body.type, 'section');
+    assert.equal(calls[1].body.section_id, firstSection.id.replace('section-', ''));
+    assert.equal(calls[1].body.seconds, 16);
+    await openPanel(document.getElementById('cover'));
+    if (trackingObserver) trackingObserver.callback([{ target: firstSection, isIntersecting: true, intersectionRatio: 1 }]);
+    await step();
+    assert.equal(calls.length, 2, 'Returning to cover stops section tracking, including stale observer callbacks');
+    root.remove();
+    await tick();
+    assert.deepEqual(errors, []);
+    dom.window.close();
+    console.log('✓ Tracking: Öffnung, Abschnittszeit und kein Tracking versteckter Inhalte auf dem Cover');
+    process.exit(0);
 }
 if (mode === 'template-editor') {
     assert.match(state.previewUrl, /\/vorlagen\/\d+\/vorschau$/);
@@ -232,9 +352,18 @@ if (mode === 'template-editor') {
     console.log('✓ Vorlagenvorschau: interaktive Preise, Rücklink, ohne Tracking und Unterschrift');
 } else if (mode === 'studio') {
     assert.ok(document.querySelector('.editor-paper.design-studio'));
-    assert.ok(document.querySelector('.studio-cover-logo[src]'));
-    assert.ok(document.querySelector('.studio-cover-art[src]'));
-    assert.equal(state.coverStyle().backgroundImage, '', 'Studio cover uses its separate image');
+    assert.ok(document.querySelector('.web-cover-logo[src]'));
+    const coverImage = state.content.cover.asset_id;
+    assert.equal(Object.hasOwn(state.content.cover, 'web_asset_id'), false);
+    assert.ok(state.coverStyle().backgroundImage.includes(coverImage), 'Web cover uses the shared title image');
+    assert.equal(document.querySelectorAll('input[aria-label="Titelbild auswählen"]').length, 1);
+    const removeCover = [...document.querySelectorAll('.editor-inspector button')].find(button => button.textContent === 'Bild entfernen');
+    removeCover.click();
+    await tick();
+    assert.equal(state.content.cover.asset_id, null);
+    assert.equal(state.coverStyle().backgroundImage, '');
+    assert.equal(state.coverStyle()['--cover-ink'], '#222222', 'Text remains readable on the plain white background');
+    state.content.cover.asset_id = coverImage;
     const band = state.section.blocks.find(block => block.layout === 'band');
     state.selectBlock(band);
     await tick();
@@ -282,6 +411,8 @@ if (mode === 'template-editor') {
     assert.equal(calls[0].body.content.sections[0].blocks[1].text_color, '#101010');
     assert.equal(calls[0].body.content.sections[0].blocks[0].image_height, 360, 'Pixel height is included in autosave');
     assert.ok(calls[0].body.content.cover.logo_asset_id);
+    assert.equal(calls[0].body.content.cover.asset_id, coverImage);
+    assert.equal(Object.hasOwn(calls[0].body.content.cover, 'web_asset_id'), false);
     assert.equal(state.dirty, false);
     console.log('✓ Studio-Vorlage: Titelblatt, Farben, Layout, Preise und Speichern');
 } else if (mode === 'editor') {
@@ -355,6 +486,22 @@ if (mode === 'template-editor') {
     await state.accept();
     assert.match(state.error, /zeichnen/, 'Empty drawing cannot be submitted');
     assert.equal(calls.length, 1);
+    if (mode === 'public') {
+        const originalFetch = globalThis.fetch;
+        const message = 'Zu viele Versuche. Bitte versuchen Sie es in 30 Sekunden erneut.';
+        globalThis.fetch = async () => ({ ok: false, status: 429, json: async () => ({ message }) });
+        state.method = 'typed';
+        await state.accept();
+        await tick();
+        assert.equal(state.error, message, 'The retry message reaches the customer');
+        assert.equal(state.submitting, false, 'The signature form can be retried');
+        assert.equal(accept.disabled, false);
+        assert.equal(state.name, 'Anna Kunde');
+        assert.equal(state.consent, true);
+        assert.equal(state.selection.selected.includes('optional'), true, 'A rate limit does not clear the customer selection');
+        assert.match(document.querySelector('.notice.error').textContent, /30 Sekunden/);
+        globalThis.fetch = originalFetch;
+    }
     console.log('✓ Kundenansicht: optional selection, server totals, consent and signature guard');
 }
 root.remove();

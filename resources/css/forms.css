@@ -61,9 +61,9 @@ select option:disabled {
 }
 
 /* Per-table prices inherit document ink, including colored studio sections. */
-.table-totals { width: 100%; max-width: 320px; font-size: 12px; }
+.table-totals { width: 100%; max-width: 320px; font-size: calc(12px * var(--document-font-scale, 1)); }
 .table-total-period { padding: 12px 0; border-top: 1px solid var(--line); }
 .table-total-label { margin: 0 0 8px; font-weight: 600; }
 .table-total-row { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
 .table-total-row > :last-child { white-space: nowrap; text-align: right; }
-.table-total-gross { margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line); font-weight: 700; font-size: 14px; }
+.table-total-gross { margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--line); font-weight: 700; font-size: calc(14px * var(--document-font-scale, 1)); }
