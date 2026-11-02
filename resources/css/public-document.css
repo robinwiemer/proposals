@@ -42,6 +42,7 @@
     overflow-wrap: anywhere;
 }
 
+.document-menu-logo { display: block; max-width: 160px; max-height: 55px; width: auto; height: auto; object-fit: contain; }
 .document-sidebar nav { display: grid; gap: 7px; }
 .document-sidebar nav a { padding: 10px 9px; border-radius: 4px; color: var(--menu-text, var(--muted)); font-size: 12px; overflow-wrap: anywhere; }
 .document-sidebar nav a:is(:hover, :focus-visible, [aria-current="page"]) { background: var(--menu-active-background, #eff5f0); color: var(--menu-active-text, var(--green)); }

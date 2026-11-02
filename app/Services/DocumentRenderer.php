@@ -21,10 +21,11 @@ class DocumentRenderer
             $settings = Setting::current();
             $continuousScroll = (bool) $settings['continuous_scroll'];
             $menuStyles = Setting::menuStyles($settings);
+            $menuLogo = $pdf ? null : $this->menuLogo($settings, $recipient);
             $coverAssetId = app(DocumentContent::class)->coverAssetId($snapshot['content']);
             $legacyPdfCover = $pdf && app(DocumentContent::class)->isLegacyStudioCover($coverAssetId);
             $pdfCoverStyle = $pdf ? $this->pdfCoverStyle($images[$coverAssetId ?? ''] ?? null) : '';
-            return compact('proposal', 'recipient', 'snapshot', 'signature', 'totals', 'images', 'pdf', 'pdfImages', 'isPublished', 'continuousScroll', 'menuStyles', 'coverAssetId', 'legacyPdfCover', 'pdfCoverStyle');
+            return compact('proposal', 'recipient', 'snapshot', 'signature', 'totals', 'images', 'pdf', 'pdfImages', 'isPublished', 'continuousScroll', 'menuStyles', 'menuLogo', 'coverAssetId', 'legacyPdfCover', 'pdfCoverStyle');
         } catch (\Throwable $exception) {
             $pdfImages?->cleanup();
             throw $exception;
@@ -48,8 +49,14 @@ class DocumentRenderer
             'images' => $this->images($snapshot), 'pdf' => false, 'isPublished' => false,
             'continuousScroll' => (bool) $brand['continuous_scroll'],
             'menuStyles' => Setting::menuStyles($brand),
+            'menuLogo' => $this->menuLogo($brand),
             'coverAssetId' => app(DocumentContent::class)->coverAssetId($snapshot['content']),
         ];
+    }
+    private function menuLogo(array $settings, ?Recipient $recipient = null): ?string
+    {
+        $asset = !empty($settings['menu_logo']) ? Asset::find($settings['menu_logo']) : null;
+        return $asset ? ($recipient ? route('public.asset', [$recipient->token, $asset->id]) : route('assets.show', $asset)) : null;
     }
     private function images(array $snapshot, ?Recipient $recipient = null, ?PdfImages $pdfImages = null): array
     {

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\{Asset, Customer, Proposal, Template, User};
 use App\Services\{DocumentContent, DocumentRenderer, ProposalWorkflow};
 use Aws\{MockHandler, Result};
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -21,6 +22,7 @@ class AssetStorageTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
+        config(['cache.stores.asset_images' => ['driver' => 'array', 'serialize' => false]]);
         Storage::fake('local');
         Storage::fake('s3');
         $this->user = User::factory()->create(['active' => true, 'role' => 'admin']);
@@ -45,6 +47,71 @@ class AssetStorageTest extends TestCase
             'customer_id' => Customer::create(['company' => 'Testkunde', 'address' => 'Musterstraße 1'])->id,
             'user_id' => $this->user->id,
         ]);
+    }
+
+    private function mockS3Reads(array $contents, string $bucket = 'proposals-test'): MockHandler
+    {
+        $handler = new MockHandler(array_map(fn ($bytes) => new Result([
+            'Body' => Utils::streamFor($bytes), 'ContentLength' => strlen($bytes),
+        ]), $contents));
+        $config = array_replace(config('filesystems.disks.s3'), [
+            'driver' => 's3', 'key' => 'test', 'secret' => 'test', 'token' => null,
+            'region' => 'us-east-1', 'bucket' => $bucket, 'endpoint' => 'https://s3.example.test',
+            'handler' => $handler, 'retries' => 0,
+        ]);
+        config(['filesystems.disks.s3' => $config]);
+        Storage::set('s3', Storage::build($config));
+        return $handler;
+    }
+
+    public function test_remote_image_cache_avoids_metadata_requests_and_repeated_downloads(): void
+    {
+        $asset = $this->upload('s3');
+        $bytes = $asset->storage()->get($asset->path);
+        $handler = $this->mockS3Reads([$bytes]);
+
+        for ($request = 0; $request < 2; $request++) {
+            $response = $this->get(route('assets.show', $asset))->assertOk()
+                ->assertHeader('Content-Type', 'image/png')
+                ->assertHeader('Content-Length', (string) strlen($bytes))
+                ->assertHeader('Cache-Control', 'no-store, private');
+            $this->assertSame($bytes, $response->streamedContent());
+        }
+        $this->assertCount(0, $handler);
+        $this->assertSame('GetObject', $handler->getLastCommand()->getName());
+
+        // A warm server cache must never make a private image accessible to a guest.
+        auth()->logout();
+        $this->get(route('assets.show', $asset))->assertRedirect(route('login'));
+    }
+
+    public function test_remote_image_cache_expires_and_is_scoped_to_the_bucket(): void
+    {
+        $asset = $this->upload('s3');
+        $bytes = $asset->storage()->get($asset->path);
+        $handler = $this->mockS3Reads([$bytes, $bytes]);
+        $this->assertSame($bytes, $this->get(route('assets.show', $asset))->assertOk()->streamedContent());
+        $this->assertCount(1, $handler);
+
+        $this->travel(25)->hours();
+        $this->assertSame($bytes, $this->get(route('assets.show', $asset))->assertOk()->streamedContent());
+        $this->assertCount(0, $handler);
+
+        $replacement = str_repeat('x', strlen($bytes));
+        $changedBucket = $this->mockS3Reads([$replacement], 'proposals-other');
+        $this->assertSame($replacement, $this->get(route('assets.show', $asset))->assertOk()->streamedContent());
+        $this->assertCount(0, $changedBucket);
+    }
+
+    public function test_incomplete_remote_images_are_not_cached(): void
+    {
+        $asset = $this->upload('s3');
+        $bytes = $asset->storage()->get($asset->path);
+        $handler = $this->mockS3Reads([substr($bytes, 0, -1), $bytes]);
+
+        $this->get(route('assets.show', $asset))->assertStatus(500);
+        $this->assertSame($bytes, $this->get(route('assets.show', $asset))->assertOk()->streamedContent());
+        $this->assertCount(0, $handler);
     }
 
     public function test_uploads_use_the_configured_disk_while_existing_files_stay_readable(): void

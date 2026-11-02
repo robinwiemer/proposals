@@ -1,4 +1,3 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>{{ $snapshot['title'] }} · {{ $snapshot['brand']['company'] }}</title><link rel="icon" href="{{ asset('favicon.svg') }}">@vite(['resources/css/app.css','resources/js/app.js'])</head>
 @php
 $isTemplatePreview = isset($template);
 $canSign = $recipient && $recipient->is_signer && $proposal?->status==='open';
@@ -15,9 +14,10 @@ $publicConfig = [
     'declineUrl'=>$recipient?route('public.decline',$recipient->token):null,
 ];
 $cover=$snapshot['content']['cover'];
-$webCoverImage=$images[$coverAssetId??'']??null;
+$webCoverImage=isset($images[$coverAssetId??''])?$images[$coverAssetId].'?variant=cover':null;
 $coverLogo=$images[$cover['logo_asset_id']??'']??null;
 @endphp
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>{{ $snapshot['title'] }} · {{ $snapshot['brand']['company'] }}</title><link rel="icon" href="{{ asset('favicon.svg') }}">@if($webCoverImage)<link rel="preload" as="image" href="{{ $webCoverImage }}" fetchpriority="high">@endif @vite(['resources/css/app.css','resources/js/app.js'])</head>
 <body class="public-body" style="--green:{{ $snapshot['brand']['color'] }};--green-dark:{{ $snapshot['brand']['color'] }}">
 <script type="application/json" id="document-config">@json($publicConfig)</script>
 @if(!$recipient)<div class="preview-banner">{{ $isTemplatePreview?'Vorlagenvorschau · mit Beispieldaten':'Interne Vorschau · ohne Tracking und ohne Unterschrift' }} <a href="{{ $isTemplatePreview?route('templates.edit',$template):route('proposals.show',$proposal) }}" style="font-weight:600;margin-left:15px">{{ $isTemplatePreview?'Zurück zur Vorlage':'Zurück zum Angebot' }} →</a></div>@endif
@@ -31,8 +31,8 @@ $coverLogo=$images[$cover['logo_asset_id']??'']??null;
         </div>
     </header>
     <aside class="document-sidebar" x-show="!showCover" x-cloak style="@foreach($menuStyles as $property=>$value){{ $property }}:{{ $value }};@endforeach">
-        <div class="company-name">@if($coverLogo)<img src="{{ $coverLogo }}" alt="{{ $snapshot['brand']['company'] }}" style="max-width:160px;max-height:55px">@else{{ $snapshot['brand']['company'] }}@endif</div>
-        <nav aria-label="Angebotsabschnitte"><a href="#cover" @click="navigate($event)">Titelbild</a>@foreach($snapshot['content']['sections'] as $section)<a href="#section-{{ $section['id'] }}" @click="navigate($event)" :aria-current="!continuousScroll && currentPanel===@js('section-'.$section['id']) ? 'page' : null">{{ $section['title'] }}</a>@endforeach</nav>
+        <div class="company-name">@if($menuLogo)<img class="document-menu-logo" src="{{ $menuLogo }}" alt="{{ $snapshot['brand']['company'] }}" loading="lazy" decoding="async">@else{{ $snapshot['brand']['company'] }}@endif</div>
+        <nav aria-label="Angebotsabschnitte">@foreach($snapshot['content']['sections'] as $section)<a href="#section-{{ $section['id'] }}" @click="navigate($event)" :aria-current="!continuousScroll && currentPanel===@js('section-'.$section['id']) ? 'page' : null">{{ $section['title'] }}</a>@endforeach</nav>
         <div class="sidebar-bottom"><div class="divider"></div><p class="small muted">{{ $snapshot['number'] }}</p><p class="small muted" style="margin-top:6px">Für {{ $snapshot['customer']['company'] }}</p>@if($snapshot['expires_at'])<p class="field-help">Gültig bis {{ \Carbon\Carbon::parse($snapshot['expires_at'])->format('d.m.Y') }}</p>@endif</div>
     </aside>
     <main class="document-main" x-show="!showCover" x-cloak style="{{ $snapshot['brand']['font']==='Georgia'?'font-family:Georgia,serif':'' }}">
@@ -45,9 +45,9 @@ $coverLogo=$images[$cover['logo_asset_id']??'']??null;
                 @foreach($section['blocks'] as $block)
                 <div class="public-block block-layout-{{ $block['layout']??'default' }}" style="{{ !empty($block['color'])?'background-color:'.$block['color'].';':'' }}{{ !empty($block['text_color'])?'--block-ink:'.$block['text_color'].';color:'.$block['text_color'].';':'' }}">
                     @if(in_array($block['type'],['text','split']))
-                    <div class="{{ $block['type']==='split'?'split-block':'' }}"><div class="rich-content">{!! $block['html'] !!}</div>@if($block['type']==='split' && !empty($images[$block['asset_id']??'']))<img class="block-image" src="{{ $images[$block['asset_id']] }}" alt="{{ $block['caption']??'' }}" @if(!empty($block['image_height'])) style="height:{{ (int) $block['image_height'] }}px;max-height:none;object-fit:cover" @endif>@endif</div>
+                    <div class="{{ $block['type']==='split'?'split-block':'' }}"><div class="rich-content">{!! $block['html'] !!}</div>@if($block['type']==='split' && !empty($images[$block['asset_id']??'']))<img class="block-image" loading="lazy" decoding="async" src="{{ $images[$block['asset_id']] }}" alt="{{ $block['caption']??'' }}" @if(!empty($block['image_height'])) style="height:{{ (int) $block['image_height'] }}px;max-height:none;object-fit:cover" @endif>@endif</div>
                     @elseif($block['type']==='image')
-                    @if(!empty($images[$block['asset_id']??'']))<figure><img class="block-image" src="{{ $images[$block['asset_id']] }}" alt="{{ $block['caption']??'' }}" @if(!empty($block['image_height'])) style="height:{{ (int) $block['image_height'] }}px;max-height:none;object-fit:cover" @endif>@if(!empty($block['caption']))<figcaption class="small muted" style="text-align:center;margin-top:12px">{{ $block['caption'] }}</figcaption>@endif</figure>@endif
+                    @if(!empty($images[$block['asset_id']??'']))<figure><img class="block-image" loading="lazy" decoding="async" src="{{ $images[$block['asset_id']] }}" alt="{{ $block['caption']??'' }}" @if(!empty($block['image_height'])) style="height:{{ (int) $block['image_height'] }}px;max-height:none;object-fit:cover" @endif>@if(!empty($block['caption']))<figcaption class="small muted" style="text-align:center;margin-top:12px">{{ $block['caption'] }}</figcaption>@endif</figure>@endif
                     @elseif($block['type']==='video')
                     @php($embed=app(\App\Services\DocumentContent::class)->videoEmbed($block['video_url']??''))
                     @if($embed)<div x-data="{play:false}"><button class="media-placeholder" x-show="!play" @click="play=true" style="width:100%"><i data-lucide="video"></i>Video abspielen<small>Das Video wird von {{ str_contains($embed,'vimeo')?'Vimeo':'YouTube' }} geladen.</small></button><template x-if="play"><iframe class="video-frame" src="{{ $embed }}" title="{{ $block['title']??'Video zum Angebot' }}" loading="lazy" allowfullscreen></iframe></template></div>@endif

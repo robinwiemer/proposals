@@ -133,9 +133,45 @@ if (mode === 'settings') {
     }
     assert.equal(new window.FormData(form).get('menu_font'), 'Roboto Condensed');
     assert.equal(calls.length, 0, 'Previewing styles does not save them');
+    const brand = window.Alpine.$data(form);
+    const companyLogo = '00000000-0000-0000-0000-000000000001';
+    const menuLogo = '00000000-0000-0000-0000-000000000002';
+    brand.logo = companyLogo;
+    const upload = document.getElementById('menu-logo-upload');
+    const save = form.querySelector('button.btn-primary');
+    const remove = [...form.querySelectorAll('button')].find(button => button.textContent.includes('Menülogo entfernen'));
+    const chooseMenuLogo = () => {
+        Object.defineProperty(upload, 'files', { configurable:true, value:[new window.File(['image'], 'menu.png', {type:'image/png'})] });
+        upload.dispatchEvent(new window.Event('change', { bubbles:true }));
+    };
+    let finishUpload;
+    window.proposalsUpload = () => new Promise(resolve => { finishUpload = resolve; });
+    chooseMenuLogo();
+    await tick();
+    assert.equal(save.disabled, true, 'Saving waits until the menu logo upload completes');
+    assert.equal(upload.disabled, true);
+    assert.equal(form.dispatchEvent(new window.Event('submit', {bubbles:true, cancelable:true})), false);
+    finishUpload({id:menuLogo});
+    await tick();
+    assert.equal(new window.FormData(form).get('menu_logo'), menuLogo);
+    assert.equal(new window.FormData(form).get('logo'), companyLogo, 'Menu upload leaves the company logo unchanged');
+    assert.equal(preview.querySelector('img.document-menu-logo').getAttribute('src'), '/bilder/' + menuLogo);
+    assert.equal(save.disabled, false);
+
+    window.proposalsUpload = async () => { throw new Error('Upload fehlgeschlagen'); };
+    chooseMenuLogo();
+    await tick();
+    assert.equal(new window.FormData(form).get('menu_logo'), menuLogo, 'A failed replacement preserves the selected logo');
+    assert.equal(document.getElementById('menu-logo-error').textContent, 'Upload fehlgeschlagen');
+    assert.equal(save.disabled, false);
+    remove.click();
+    await tick();
+    assert.equal(new window.FormData(form).get('menu_logo'), '');
+    assert.equal(preview.querySelector('img.document-menu-logo'), null);
+    assert.equal(new window.FormData(form).get('logo'), companyLogo);
     assert.deepEqual(errors, [], 'No menu appearance runtime errors');
     dom.window.close();
-    console.log('✓ Menügestaltung: Schrift, Hex-Eingabe, Farbwähler, Vorschau und Formularwerte');
+    console.log('✓ Menügestaltung: eigener Logo-Upload, Vorschau, Entfernen, Uploadfehler, Schrift und Farben');
     process.exit(0);
 }
 if (mode === 'delete') {
@@ -220,6 +256,10 @@ const openPanel = async element => {
     await tick();
     return panel;
 };
+const openCover = async () => {
+    window.location.hash = '#cover';
+    await tick();
+};
 if (isDocument) {
     assert.equal(root.querySelector('.doc-actionbar a[href$="/pdf"]'), null, 'Unsigned customer documents have no PDF download link');
     const panels = [...document.querySelectorAll('[data-document-panel]')];
@@ -246,7 +286,7 @@ if (isDocument) {
     if (mode.endsWith('deep-link')) {
         expectSection(document.getElementById('acceptance').closest('[data-document-panel]'));
         assert.equal(scrolledPanels.at(-1), 'acceptance');
-        await openPanel(panels[0]);
+        await openCover();
     }
     expectCover();
     document.querySelector('.web-cover-open').click();
@@ -274,7 +314,7 @@ if (isDocument) {
     await tick();
     expectCover();
     await openPanel(firstSection);
-    await openPanel(panels[0]);
+    await openCover();
     expectCover();
     console.log(`✓ Navigation (${mode}): Sichtbarkeit, Menü, Direktlinks und Browser-Verlauf`);
 }
@@ -296,7 +336,7 @@ if (tracking) {
     assert.equal(calls[1].body.type, 'section');
     assert.equal(calls[1].body.section_id, firstSection.id.replace('section-', ''));
     assert.equal(calls[1].body.seconds, 16);
-    await openPanel(document.getElementById('cover'));
+    await openCover();
     if (trackingObserver) trackingObserver.callback([{ target: firstSection, isIntersecting: true, intersectionRatio: 1 }]);
     await step();
     assert.equal(calls.length, 2, 'Returning to cover stops section tracking, including stale observer callbacks');

@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Asset;
+use App\Services\AssetResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\UnableToWriteFile;
@@ -21,8 +22,8 @@ class AssetController extends Controller
         }
         return response()->json(['id' => $asset->id, 'url' => route('assets.show', $asset)]);
     }
-    public function show(Asset $asset)
+    public function show(Asset $asset, AssetResponse $images, Request $request)
     {
-        return $asset->storage()->response($asset->path, null, ['Content-Type' => $asset->mime]);
+        return $images->response($asset, $request->query('variant') === 'cover');
     }
 }

@@ -46,10 +46,20 @@ Alpine.data('menuAppearance', (values, fonts) => ({
         '--menu-active-text':this.swatches.menu_active_text_color,
     }; },
 }));
-Alpine.data('brandForm', (logo, color) => ({
-    logo, color, colorHex:color, busy:false, error:'',
+Alpine.data('brandForm', (logo, color, menuLogo = null) => ({
+    logo, menuLogo, color, colorHex:color, busy:false, menuBusy:false, error:'', menuError:'',
     updateHexColor(value) { this.colorHex=value; if(/^#[0-9a-fA-F]{6}$/.test(value))this.color=value; },
-    async upload(event) { this.busy=true; this.error=''; try { this.logo=(await window.proposalsUpload(event.target.files[0])).id; } catch(e) { this.error=e.message; } finally { this.busy=false; } }
+    async upload(event, target = 'logo') {
+        const file = event.target.files[0];
+        if (!file) return;
+        const busy = target === 'menuLogo' ? 'menuBusy' : 'busy';
+        const error = target === 'menuLogo' ? 'menuError' : 'error';
+        if (this[busy]) return;
+        this[busy]=true; this[error]='';
+        try { this[target]=(await window.proposalsUpload(file)).id; }
+        catch(e) { this[error]=e.message; }
+        finally { this[busy]=false; event.target.value=''; }
+    }
 }));
 Alpine.start();
 window.proposalsIcons();

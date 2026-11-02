@@ -20,7 +20,7 @@ class Setting extends Model
             'email_subject' => 'Ihr Angebot: {{angebot}}',
             'email_message' => "Hallo {{kontakt}},\n\nvielen Dank für das gute Gespräch. Hier finden Sie unser Angebot für {{kunde}}.\n\nWir freuen uns auf die Zusammenarbeit!\n{{absender}}",
             'pdf_enabled' => true, 'continuous_scroll' => false,
-            'menu_font' => 'Inter', 'menu_background' => '#ffffff', 'menu_text_color' => '#7b858f',
+            'menu_logo' => null, 'menu_font' => 'Inter', 'menu_background' => '#ffffff', 'menu_text_color' => '#7b858f',
             'menu_active_background' => '#eff5f0', 'menu_active_text_color' => '#167c67',
         ];
     }

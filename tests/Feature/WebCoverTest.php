@@ -34,6 +34,24 @@ class WebCoverTest extends TestCase
         ]);
     }
 
+    public function test_cover_is_preloaded_and_content_images_wait_until_needed(): void
+    {
+        $cover = app(DocumentContent::class)->coverAssetId($this->template->content);
+        $url = route('assets.show', ['asset' => $cover, 'variant' => 'cover']);
+        $response = $this->actingAs($this->user)->get(route('templates.preview', $this->template))->assertOk()
+            ->assertSee('<link rel="preload" as="image" href="'.$url.'" fetchpriority="high">', false)
+            ->assertSee('url('.$url.')', false);
+        preg_match_all('/<img\b[^>]*class="block-image"[^>]*>/', $response->getContent(), $images);
+        $this->assertNotEmpty($images[0]);
+        foreach ($images[0] as $image) {
+            $this->assertStringContainsString('loading="lazy"', $image);
+        }
+        $content = $this->template->content;
+        $content['cover']['asset_id'] = null;
+        $this->template->update(['content' => $content]);
+        $this->get(route('templates.preview', $this->template))->assertOk()->assertDontSee('rel="preload" as="image"', false);
+    }
+
     public function test_one_cover_image_is_used_by_browser_and_pdf_and_frozen_with_publication(): void
     {
         $content = $this->template->content;

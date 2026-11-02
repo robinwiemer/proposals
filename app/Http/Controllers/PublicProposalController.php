@@ -1,8 +1,8 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Asset, ProposalEvent};
-use App\Services\{DocumentContent, DocumentRenderer, ProposalWorkflow};
+use App\Models\{Asset, ProposalEvent, Setting};
+use App\Services\{AssetResponse, DocumentContent, DocumentRenderer, ProposalWorkflow};
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -79,10 +79,12 @@ class PublicProposalController extends Controller
         if (!auth()->check()) $workflow->event($recipient->proposal, 'downloaded', [], $recipient);
         return $response;
     }
-    public function asset(string $token, Asset $asset, ProposalWorkflow $workflow, DocumentContent $documents)
+    public function asset(string $token, Asset $asset, ProposalWorkflow $workflow, DocumentContent $documents, AssetResponse $images, Request $request)
     {
         $recipient = $workflow->resolve($token);
-        abort_unless(in_array($asset->id, $documents->assetIds($recipient->proposal->publishedVersion->snapshot), true), 404);
-        return $asset->storage()->response($asset->path, null, ['Content-Type' => $asset->mime]);
+        // The menu follows current settings, even for an older published document.
+        $isMenuLogo = $asset->id === Setting::current()['menu_logo'];
+        abort_unless($isMenuLogo || in_array($asset->id, $documents->assetIds($recipient->proposal->publishedVersion->snapshot), true), 404);
+        return $images->response($asset, $request->query('variant') === 'cover');
     }
 }

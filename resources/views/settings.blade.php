@@ -2,7 +2,7 @@
 @section('title','Einstellungen')
 @section('content')
 <div class="form-narrow"><div class="page-heading"><div><h1>Ganz Ihre Marke.</h1><p>Die Grundlage für Angebote, die sich nach Ihrem Unternehmen anfühlen.</p></div></div>
-<form method="post" action="{{ route('settings.update') }}" class="stack" x-data="brandForm(@js(old('logo',$settings['logo'])), @js(old('color',$settings['color'])))">@csrf @method('PUT')
+<form method="post" action="{{ route('settings.update') }}" class="stack" x-data="brandForm(@js(old('logo',$settings['logo'])), @js(old('color',$settings['color'])), @js(old('menu_logo',$settings['menu_logo'])))" @submit="if (busy || menuBusy) $event.preventDefault()">@csrf @method('PUT')
 <section class="card"><div class="card-header"><h2>Unternehmen & Erscheinungsbild</h2></div><div class="card-pad">
 <div class="field"><label for="company">Unternehmensname</label><input id="company" name="company" value="{{ old('company',$settings['company']) }}" required></div>
 <div class="form-grid"><div class="field"><label>Logo</label><input type="hidden" name="logo" :value="logo || ''"><template x-if="logo"><img class="image-preview" :src="'/bilder/'+logo" alt="Unternehmenslogo"></template><label class="file-button"><span x-text="busy?'Wird hochgeladen …':'Logo hochladen · PNG, JPG oder WebP'"></span><input type="file" accept="image/png,image/jpeg,image/webp" @change="upload($event)"></label><button type="button" x-show="logo" class="btn-link" style="margin-top:10px" @click="logo=null">Logo entfernen</button><p class="field-help text-danger" x-text="error"></p></div>
@@ -21,7 +21,15 @@ foreach($menuColors as $key=>$label) $menuValues[$key]=old($key,$settings[$key])
 <section class="card" x-data="menuAppearance(@js($menuValues), @js(\App\Models\Setting::MENU_FONTS))">
     <div class="card-header"><h2>Menü im Proposal</h2></div>
     <div class="card-pad">
-        <p class="field-help" style="margin:0 0 20px">Schrift und Farben für das Menü in der Proposal-Ansicht. Nach dem Speichern gelten sie beim nächsten Laden für alle Angebote und Vorschauen, auch für bereits veröffentlichte Angebote.</p>
+        <p class="field-help" style="margin:0 0 20px">Logo, Schrift und Farben für das Menü in der Proposal-Ansicht. Nach dem Speichern gelten sie beim nächsten Laden für alle Angebote und Vorschauen, auch für bereits veröffentlichte Angebote.</p>
+        <div class="field">
+            <label for="menu-logo-upload">Menülogo</label>
+            <input type="hidden" name="menu_logo" value="{{ old('menu_logo',$settings['menu_logo']) }}" :value="menuLogo || ''">
+            <label class="file-button" for="menu-logo-upload"><span x-text="menuBusy?'Wird hochgeladen …':(menuLogo?'Menülogo ersetzen':'Menülogo hochladen')"></span><input id="menu-logo-upload" type="file" accept="image/png,image/jpeg,image/webp" :disabled="menuBusy" @change="upload($event,'menuLogo')" aria-describedby="menu-logo-help menu-logo-error"></label>
+            <button type="button" x-show="menuLogo" x-cloak class="btn-link" style="margin-top:10px" :disabled="menuBusy" @click="menuLogo=null;menuError=''">Menülogo entfernen</button>
+            <p id="menu-logo-help" class="field-help">Eigenes Logo für die Menüleiste. PNG, JPG oder WebP, bis 8 MB. Die Vorschau unten zeigt es auf dem gewählten Menühintergrund. Ohne Menülogo wird der Firmenname angezeigt.</p>
+            <p id="menu-logo-error" class="field-help text-danger" x-text="menuError" role="alert"></p>
+        </div>
         <div class="field"><label for="menu-font">Menüschrift</label><select id="menu-font" name="menu_font" x-model="values.menu_font">@foreach(\App\Models\Setting::MENU_FONTS as $font=>$family)<option value="{{ $font }}" @selected($menuValues['menu_font']===$font)>{{ $font }}</option>@endforeach</select></div>
         <div class="form-grid">
             @foreach($menuColors as $key=>$label)
@@ -36,7 +44,7 @@ foreach($menuColors as $key=>$label) $menuValues[$key]=old($key,$settings[$key])
         </div>
         <p class="field-help" style="margin:0 0 16px">Farben auswählen oder als Hex-Wert eingeben. Die Farben des aktiven Menüpunktes gelten auch beim Überfahren mit der Maus.</p>
         <div class="document-sidebar menu-preview" :style="previewStyle()">
-            <div class="company-name">Menüvorschau</div>
+            <div class="company-name"><template x-if="menuLogo"><img class="document-menu-logo" :src="'/bilder/'+menuLogo" alt="Menülogo"></template><span x-show="!menuLogo">{{ old('company',$settings['company']) }}</span></div>
             <nav aria-label="Vorschau des Proposal-Menüs"><a href="#" @click.prevent>Ihr Angebot</a><a href="#" @click.prevent aria-current="page">Leistungen</a><a href="#" @click.prevent>Nächste Schritte</a></nav>
         </div>
     </div>
@@ -44,6 +52,6 @@ foreach($menuColors as $key=>$label) $menuValues[$key]=old($key,$settings[$key])
 <section class="card"><div class="card-header"><h2>E-Mail & persönliche Ansprache</h2></div><div class="card-pad">
 <div class="form-grid"><div class="field"><label>Absendername</label><input name="sender_name" value="{{ old('sender_name',$settings['sender_name']) }}" required></div><div class="field"><label>Antwortadresse</label><input type="email" name="sender_email" value="{{ old('sender_email',$settings['sender_email']) }}"><p class="field-help">Der tatsächliche Versand erfolgt über den konfigurierten Mailtransport.</p></div></div>
 <div class="field"><label>Standardbetreff</label><input name="email_subject" value="{{ old('email_subject',$settings['email_subject']) }}" required></div><div class="field"><label>Standardnachricht</label><textarea name="email_message" rows="7" required>{{ old('email_message',$settings['email_message']) }}</textarea><p class="field-help">Verfügbare Platzhalter: @{{kontakt}}, @{{kunde}}, @{{angebot}}, @{{absender}}.</p></div>
-</div></section><div class="row" style="justify-content:flex-end"><button class="btn btn-primary" :disabled="busy">Einstellungen speichern</button></div>
+</div></section><div class="row" style="justify-content:flex-end"><button class="btn btn-primary" :disabled="busy || menuBusy">Einstellungen speichern</button></div>
 </form></div>
 @endsection

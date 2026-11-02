@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\{Asset, Customer, Proposal, User};
-use App\Services\{DocumentContent, DocumentRenderer, PdfImages, ProposalWorkflow};
+use App\Services\{CoverImage, DocumentContent, DocumentRenderer, PdfImages, ProposalWorkflow};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -100,6 +100,30 @@ class PdfImageOrientationTest extends TestCase
         $this->assertMatchesRegularExpression('/\/Width 80\s+\/Height 120/', $pdf);
         $this->assertSame($before, $version->fresh()->getAttributes());
         $this->assertSame($temporaryBefore, glob(storage_path('app/private/pdf-tmp/image-*')));
+    }
+
+    public static function webOrientations(): array
+    {
+        return array_filter(self::orientations(), fn ($case) => $case[0] === 'local');
+    }
+
+    #[DataProvider('webOrientations')]
+    public function test_web_cover_copy_keeps_camera_rotation_and_mirroring(string $disk, int $orientation, array $expected): void
+    {
+        $bytes = (new CoverImage)->render($this->jpeg($orientation));
+        [$width, $height] = getimagesizefromstring($bytes);
+        $this->assertSame($orientation >= 5 ? [80, 120] : [120, 80], [$width, $height]);
+        $image = imagecreatefromstring($bytes);
+        try {
+            $positions = [[10, 10], [$width - 11, 10], [10, $height - 11], [$width - 11, $height - 11]];
+            $colors = ['red' => [240, 20, 20], 'green' => [20, 240, 20], 'blue' => [20, 20, 240], 'yellow' => [240, 240, 20]];
+            foreach ($positions as $index => [$x, $y]) {
+                $pixel = imagecolorsforindex($image, imagecolorat($image, $x, $y));
+                foreach (['red', 'green', 'blue'] as $channel => $name) {
+                    $this->assertEqualsWithDelta($colors[$expected[$index]][$channel], $pixel[$name], 12);
+                }
+            }
+        } finally { imagedestroy($image); }
     }
 
     private function asset(string $disk, string $bytes): Asset
