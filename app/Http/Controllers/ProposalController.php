@@ -98,8 +98,17 @@ class ProposalController extends Controller
         abort_unless($proposal->published_version_id && $proposal->status === 'open' && !$proposal->isExpired() && !$proposal->archived_at, 409, 'Bitte zuerst einen gültigen Dokumentstand veröffentlichen.');
         $recipient = $proposal->recipients()->whereNull('revoked_at')->findOrFail($data['recipient_id']);
         $delivery = $proposal->deliveries()->create(['recipient_id' => $recipient->id, 'subject' => $data['subject'], 'message' => $data['message']]);
-        SendProposal::dispatch($delivery->id);
-        return back()->with('success', in_array(config('mail.default'), ['log', 'array']) ? 'Lokaler Testversand eingereiht. Es wird keine externe E-Mail verschickt.' : 'Die E-Mail wurde in die Versandwarteschlange aufgenommen.');
+        try {
+            SendProposal::dispatchSync($delivery->id);
+        } catch (\Throwable $e) {
+            report($e);
+            return back()->withInput($data)->withErrors(['mail' => 'Der E-Mail-Versand ist fehlgeschlagen. Bitte prüfen Sie die SMTP-Einstellungen und versuchen Sie es erneut.']);
+        }
+        $delivery = $delivery->fresh();
+        if (!in_array($delivery?->status, ['sent', 'logged'])) {
+            return back()->withInput($data)->withErrors(['mail' => $delivery?->error ?? 'Die E-Mail konnte nicht versendet werden.']);
+        }
+        return back()->with('success', $delivery->status === 'logged' ? 'Testversand lokal protokolliert. Es wurde keine externe E-Mail verschickt.' : 'Die E-Mail wurde an den Mailtransport übergeben.');
     }
     public function duplicate(Proposal $proposal)
     {

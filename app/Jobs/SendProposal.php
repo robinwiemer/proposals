@@ -37,7 +37,7 @@ class SendProposal implements ShouldQueue
             $delivery->update(['status' => $status, 'sent_at' => now(), 'error' => null]);
             $workflow->event($delivery->proposal, $status, ['delivery_id' => $delivery->id], $delivery->recipient);
         } catch (Throwable $e) {
-            $delivery->update(['status' => 'failed', 'error' => 'Der E-Mail-Transport ist fehlgeschlagen. Bitte SMTP-Konfiguration und Queue-Protokoll prüfen.']);
+            $delivery->update(['status' => 'failed', 'error' => 'Der E-Mail-Transport ist fehlgeschlagen. Bitte prüfen Sie die SMTP-Einstellungen und versuchen Sie es erneut.']);
             $workflow->event($delivery->proposal, 'failed', ['delivery_id' => $delivery->id], $delivery->recipient);
             throw $e;
         }
