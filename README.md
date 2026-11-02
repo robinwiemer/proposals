@@ -9,7 +9,7 @@ cd /Users/robinwiemer/Sites/apps/proposals
 bin/proposals dev
 ```
 
-Das startet den Scheduler. Mit `Ctrl+C` wird der Prozess beendet. E-Mails werden direkt während der Anfrage verschickt und benötigen keinen Queue-Worker. Die Oberfläche nutzt die bereits gebauten Dateien in `public/build`; dafür muss kein Vite-Server laufen. Für Änderungen an CSS und JavaScript: `bin/proposals dev --assets`.
+Das startet die Versandwarteschlange und den Scheduler. Mit `Ctrl+C` werden beide Prozesse beendet. Die Oberfläche nutzt die bereits gebauten Dateien in `public/build`; dafür muss kein Vite-Server laufen. Für Änderungen an CSS und JavaScript: `bin/proposals dev --assets`.
 
 MAMP-Host: `proposals`, Port `8888`, PHP `8.2`, Document Root `/Users/robinwiemer/Sites/apps/proposals/public`. Nur `public` darf als Webverzeichnis freigegeben sein. MAMP-Änderungen mit „Speichern“ übernehmen. Auf diesem Mac sind Apache und MySQL erforderlich. Die Anwendung verwendet die eigene MySQL-Datenbank `proposals` und den ausschließlich dafür berechtigten Benutzer `proposals_app`. Die Verbindung erfolgt über `/Applications/MAMP/tmp/mysql/mysql.sock`, da MAMPs MySQL-TCP-Zugang deaktiviert ist. Die Zugangsdaten stehen nur in `.env`. Die lokale Node-Version in `.tools` ist optional und wird von `bin/proposals` automatisch verwendet; andernfalls muss Node 22.12+ oder 24 installiert sein.
 
@@ -68,11 +68,11 @@ Für eine neue Installation nach Anlage eines Administrators: `bin/proposals art
 
 Anfragebegrenzungen für Kundenlinks zählen getrennt: Seiten, Bilder, Tracking und Preisauswahl teilen sich 180 Aufrufe pro Minute und IP. Unterschreiben, Ablehnen und PDF-Download haben jeweils eigene Zähler mit 10 Versuchen pro Minute, Empfängerlink und IP sowie einer zusätzlichen Obergrenze von 60 pro Minute und IP. Das Lesen eines Angebots verbraucht keine Unterschriftsversuche. Bei tatsächlicher Überschreitung zeigt die Anwendung einen deutschen Hinweis mit Wartezeit an.
 
-## E-Mails
+## E-Mails und Queue
 
 Standardmäßig ist `MAIL_MAILER=log` gesetzt. **Testversand** bedeutet, dass die E-Mail ausschließlich nach `storage/logs/laravel.log` geschrieben wird. Das gilt auch für Einladungen und Passwortzurücksetzungen. Einladungslinks werden zusätzlich direkt in der Teamansicht bereitgestellt.
 
-Angebotsmails, Einladungen und Passwortzurücksetzungen werden direkt während der Anfrage versendet. Auch bei `QUEUE_CONNECTION=database` benötigen neue E-Mails keinen Queue-Worker. Die Oberfläche bestätigt den Angebotsversand erst nach erfolgreicher Übergabe an den Mailtransport; im Testmodus lautet der Status **Lokal protokolliert**. Eine erfolgreiche SMTP-Übergabe bestätigt keine Zustellung ins Postfach. Versandfehler werden sofort angezeigt und als **Fehlgeschlagen** gespeichert. Es gibt keine automatische Wiederholung; erneutes Versenden legt einen neuen Versandauftrag an. Widerrufene, archivierte oder abgelaufene Links werden nicht versendet.
+Status: **In Warteschlange → Wird versendet → Lokal protokolliert** beziehungsweise **An Mailtransport übergeben** oder **Fehlgeschlagen**. Eine erfolgreiche SMTP-Übergabe bestätigt keine Zustellung ins Postfach. Versandfehler werden mit begrenzten Wiederholungen behandelt. Erneutes Versenden legt einen neuen Versandauftrag an. Widerrufene, archivierte oder abgelaufene Links werden nicht versendet.
 
 Für echten Versand in `.env` beispielsweise:
 
@@ -87,15 +87,18 @@ MAIL_FROM_ADDRESS=angebote@deine-firma.de
 MAIL_FROM_NAME="Deine Firma"
 ```
 
-TLS, Port und Zugangsdaten richten sich nach dem Anbieter (für implizites TLS z. B. `MAIL_SCHEME=smtps`, Port 465). Danach `bin/proposals artisan config:clear` ausführen. Absender und Antwortadresse in den Firmeneinstellungen passend setzen.
+TLS, Port und Zugangsdaten richten sich nach dem Anbieter (für implizites TLS z. B. `MAIL_SCHEME=smtps`, Port 465). Danach `bin/proposals artisan config:clear` ausführen und den Queue-Prozess neu starten. Absender und Antwortadresse in den Firmeneinstellungen passend setzen.
 
-Scheduler einzeln starten:
+Entwicklungsbefehle einzeln:
 
 ```bash
+bin/proposals artisan queue:work --sleep=1 --tries=3 --timeout=60
 bin/proposals artisan schedule:work
+bin/proposals artisan queue:failed
+bin/proposals artisan queue:retry all
 ```
 
-Für einen späteren Serverbetrieb den Scheduler per Cron (`* * * * * php /pfad/artisan schedule:run`) einrichten. Die lokale Adresse `proposals:8888` ist für externe Empfänger nicht erreichbar. Für externe Nutzung sind eine erreichbare HTTPS-Adresse und ein entsprechend gesetztes `APP_URL` erforderlich.
+Für einen späteren Serverbetrieb Queue als überwachten Dienst und Scheduler per Cron (`* * * * * php /pfad/artisan schedule:run`) einrichten. Die lokale Adresse `proposals:8888` ist für externe Empfänger nicht erreichbar. Für externe Nutzung sind eine erreichbare HTTPS-Adresse und ein entsprechend gesetztes `APP_URL` erforderlich.
 
 ## Privater S3-Speicher
 
@@ -122,6 +125,7 @@ Beim Deployment nach Übernahme der Konfiguration:
 composer install --no-dev --optimize-autoloader
 php artisan migrate --force
 php artisan config:cache
+php artisan queue:restart
 ```
 
 Bestehende lokale Bilder werden nicht automatisch hochgeladen. Auf dem System, das die Quelldateien und die zugehörige Datenbank besitzt, lässt sich der Wechsel vorbereiten und anschließend ausführen:

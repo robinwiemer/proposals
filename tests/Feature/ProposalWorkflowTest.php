@@ -4,7 +4,7 @@ namespace Tests\Feature;
 use App\Models\{User, Customer, Proposal, Template, Setting, Asset, Invitation, Product, Signature};
 use App\Services\{DocumentContent, Pricing, ProposalWorkflow, DocumentRenderer};
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\{Mail, Storage};
+use Illuminate\Support\Facades\{Mail, Storage, Queue};
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -252,55 +252,6 @@ class ProposalWorkflowTest extends TestCase
         try{(new \App\Jobs\SendProposal($failed->id))->handle($this->workflow);}catch(\RuntimeException){}
         $this->assertSame('failed',$failed->fresh()->status);
     }
-    public function test_proposal_mail_is_sent_during_the_request_even_with_a_database_queue(): void
-    {
-        config(['queue.default' => 'database', 'mail.default' => 'smtp', 'mail.mailers.smtp' => ['transport' => 'array']]);
-        [, $recipient] = $this->publish();
-        $transport = Mail::mailer()->getSymfonyTransport();
-
-        $this->actingAs($this->admin)->from(route('proposals.show', $this->proposal))
-            ->post(route('proposals.send', $this->proposal), [
-                'recipient_id' => $recipient->id, 'subject' => 'Ihr Angebot: {{angebot}}', 'message' => 'Hallo {{kontakt}}',
-            ])->assertRedirect(route('proposals.show', $this->proposal))
-            ->assertSessionHasNoErrors()
-            ->assertSessionHas('success', 'Die E-Mail wurde an den Mailtransport übergeben.');
-
-        $this->assertCount(1, $transport->messages());
-        $message = $transport->messages()->first()->getOriginalMessage();
-        $this->assertSame($recipient->email, $message->getTo()[0]->getAddress());
-        $this->assertSame('Ihr Angebot: '.$this->proposal->title, $message->getSubject());
-        $this->assertStringContainsString('Hallo '.$recipient->name, $message->getHtmlBody());
-        $this->assertStringContainsString($recipient->link(), $message->getHtmlBody());
-        $delivery = $this->proposal->deliveries()->firstOrFail();
-        $this->assertSame('sent', $delivery->status);
-        $this->assertNotNull($delivery->sent_at);
-        $this->assertNull($delivery->error);
-        $this->assertSame(1, $this->proposal->events()->where('type', 'sent')->count());
-        $this->assertDatabaseCount('jobs', 0);
-        $this->assertDatabaseCount('failed_jobs', 0);
-    }
-    public function test_mail_transport_failure_is_shown_immediately_without_a_queued_retry(): void
-    {
-        config(['queue.default' => 'database', 'mail.default' => 'smtp']);
-        [, $recipient] = $this->publish();
-        Mail::shouldReceive('send')->once()->andThrow(new \RuntimeException('transport failed'));
-
-        $this->actingAs($this->admin)->from(route('proposals.show', $this->proposal))
-            ->post(route('proposals.send', $this->proposal), [
-                'recipient_id' => $recipient->id, 'subject' => 'Ihr Angebot', 'message' => 'Hallo {{kontakt}}',
-            ])->assertRedirect(route('proposals.show', $this->proposal))
-            ->assertSessionHasErrors('mail')->assertSessionMissing('success')
-            ->assertSessionHasInput('subject', 'Ihr Angebot')->assertSessionHasInput('message', 'Hallo {{kontakt}}');
-
-        $delivery = $this->proposal->deliveries()->firstOrFail();
-        $this->assertSame('failed', $delivery->status);
-        $this->assertNull($delivery->sent_at);
-        $this->assertNotEmpty($delivery->error);
-        $this->assertSame(1, $this->proposal->events()->where('type', 'failed')->count());
-        $this->assertSame(0, $this->proposal->events()->where('type', 'sent')->count());
-        $this->assertDatabaseCount('jobs', 0);
-        $this->assertDatabaseCount('failed_jobs', 0);
-    }
     public function test_no_public_registration_and_admin_pages_are_protected(): void
     {
         $this->get('/register')->assertNotFound();
@@ -365,8 +316,7 @@ class ProposalWorkflowTest extends TestCase
     }
     public function test_customer_to_template_to_sent_and_drawn_signed_pdf(): void
     {
-        config(['queue.default' => 'database', 'mail.default' => 'array']);
-        $transport = Mail::mailer()->getSymfonyTransport();
+        Queue::fake();
         $this->seed(\Database\Seeders\TemplateSeeder::class);
         $this->actingAs($this->admin)->post(route('customers.store'), [
             'company'=>'Neuer Kunde', 'contacts'=>[['name'=>'Lisa Test','email'=>'lisa@example.test']],
@@ -380,11 +330,9 @@ class ProposalWorkflowTest extends TestCase
         $this->post(route('proposals.publish',$proposal),['revision'=>1])->assertSessionHasNoErrors();
         $this->post(route('proposals.recipient',$proposal),['name'=>'Lisa Test','email'=>'lisa@example.test','is_signer'=>true])->assertSessionHasNoErrors();
         $recipient=$proposal->recipients()->firstOrFail();
-        $this->post(route('proposals.send',$proposal),['recipient_id'=>$recipient->id,'subject'=>'Ihr Angebot','message'=>'Hallo {{kontakt}}'])->assertSessionHasNoErrors()
-            ->assertSessionHas('success', 'Testversand lokal protokolliert. Es wurde keine externe E-Mail verschickt.');
-        $this->assertCount(1, $transport->messages());
-        $this->assertDatabaseCount('jobs', 0);
-        $this->assertSame('logged',$proposal->deliveries()->first()->status);
+        $this->post(route('proposals.send',$proposal),['recipient_id'=>$recipient->id,'subject'=>'Ihr Angebot','message'=>'Hallo {{kontakt}}'])->assertSessionHasNoErrors();
+        Queue::assertPushed(\App\Jobs\SendProposal::class);
+        $this->assertSame('queued',$proposal->deliveries()->first()->status);
         auth()->logout();
         $image=imagecreatetruecolor(1000,360);
         imagefill($image,0,0,imagecolorallocate($image,255,255,255));
