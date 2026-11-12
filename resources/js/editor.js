@@ -2,7 +2,7 @@ import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Sortable from 'sortablejs';
 import Alpine from 'alpinejs';
-import { billingLabels, lineAmounts, totalsByPeriod } from './pricing.js';
+import { billingLabels, tableLines, totalsByPeriod } from './pricing.js';
 
 const uuid = () => globalThis.crypto?.randomUUID?.() || 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,12);
 const clone = object => JSON.parse(JSON.stringify(object));
@@ -133,11 +133,18 @@ export function editorComponent() {
         blockLabel(type) {return blockLabels[type]||type;},
         money(value) {return new Intl.NumberFormat('de-DE',{style:'currency',currency:this.meta.currency||this.defaultCurrency||'EUR'}).format(value);},
         billingLabels,
-        itemValue(item) {return lineAmounts(item).net / 100;},
+        itemValue(item,block) {return tableLines(block).find(line=>line.id===item.id).net / 100;},
+        discountLabel(item) {
+            const value = new Intl.NumberFormat('de-DE',{maximumFractionDigits:2}).format(Number(item.discount_value)||0);
+            return item.discount_type==='percent'?value+' % Rabatt auf die Nettosumme dieser Tabelle':this.money(Number(item.discount_value)||0)+' Rabatt netto';
+        },
         tableTotals(block) {
-            return totalsByPeriod(block.items.map(item => ({
-                ...lineAmounts(item), billing: item.billing, included: item.kind === 'fixed' || !!item.selected,
-            })));
+            return totalsByPeriod(tableLines(block));
+        },
+        addDiscount() {
+            if(this.selectedBlock?.type!=='pricing')return;
+            this.selectedBlock.items.push({id:uuid(),name:'Rabatt',description:'',unit_price:'0',quantity:'1',tax_rate:'0',billing:'once',kind:'discount',selected:false,editable_quantity:false,discount_type:'percent',discount_value:'0'});
+            this.changed();
         },
         addItem(product=null) {
             if(this.selectedBlock?.type!=='pricing')return;

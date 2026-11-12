@@ -9,7 +9,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 const fixtures = resolve('storage/app/test-fixtures');
 const mode = process.argv[2];
 if (!mode) {
-    const { lineAmounts, totalsByPeriod } = await import('../../resources/js/pricing.js');
+    const { lineAmounts, tableLines, totalsByPeriod } = await import('../../resources/js/pricing.js');
     const pricingFixture = JSON.parse(await readFile(fixtures + '/table-totals.json', 'utf8'));
     pricingFixture.blocks.forEach((block, index) => {
         const lines = block.items.map(item => {
@@ -21,6 +21,17 @@ if (!mode) {
         assert.deepEqual(totalsByPeriod(lines), pricingFixture.tableTotals[index]);
     });
     console.log('✓ Preistabellen: Server-/Editor-Summen, Dezimalmengen, Rabatte und Abrechnungsintervalle');
+    const discountFixtures = JSON.parse(await readFile(fixtures + '/table-discounts.json', 'utf8'));
+    for (const [name, fixture] of Object.entries(discountFixtures)) {
+        const lines = tableLines(fixture.block);
+        for (const line of lines) {
+            const server = fixture.totals.lines[line.id];
+            for (const key of ['net', 'tax', 'gross']) assert.equal(line[key], server[key], `${name}/${line.id}: ${key} agrees with server`);
+        }
+        assert.deepEqual(totalsByPeriod(lines), fixture.tableTotals, `${name}: discounted table totals agree with server`);
+        assert.deepEqual(totalsByPeriod(Object.values(fixture.totals.lines)), fixture.tableTotals, `${name}: recipient totals agree with server`);
+    }
+    console.log('✓ Rabattpositionen: Nettobasis, Rundung, Begrenzung, Steuer und Abrechnungsintervalle');
     await build({
         entryPoints: { app: 'resources/js/app.js', 'editor-test-support': 'tests/Frontend/editor-test-support.js' }, bundle: true, splitting: true,
         format: 'esm', platform: 'browser', target: 'es2022',
@@ -474,6 +485,32 @@ if (mode === 'template-editor') {
     state.addItem();
     await tick();
     assert.equal(document.querySelectorAll('.price-item-settings').length, 5, 'Inspector reacts to new item');
+    const addDiscount = [...document.querySelectorAll('button')].find(button => button.textContent.trim() === '+ Rabatt');
+    assert.ok(addDiscount, 'Dedicated discount action is available');
+    addDiscount.click();
+    await tick();
+    const discount = block.items.at(-1);
+    assert.equal(discount.kind, 'discount');
+    const discountSettings = [...document.querySelectorAll('.price-item-settings')].at(-1);
+    assert.equal(discountSettings.querySelectorAll('input[type="checkbox"]').length, 0, 'Discounts cannot be made optional or given editable quantities');
+    const discountValue = discountSettings.querySelector('[aria-label="Rabattwert für Rabatt"]');
+    discountValue.value = '10';
+    discountValue.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await tick();
+    assert.match(tableSummary.querySelector('.table-total-gross').textContent, /160,65/, 'Percentage discount reduces the net before tax');
+    assert.match([...document.querySelectorAll('.editor-block tbody tr')].at(-1).textContent, /-28,50/, 'Discount row uses all billing periods of this table');
+    const discountType = discountSettings.querySelector('[aria-label="Rabattart für Rabatt"]');
+    discountType.value = 'fixed';
+    discountType.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await tick();
+    assert.match([...document.querySelectorAll('.editor-block tbody tr')].at(-1).textContent, /-10,00/, 'Fixed net discount is rendered as a negative position');
+    await state.save();
+    assert.equal(calls.at(-1).body.content.sections[1].blocks[0].items.at(-1).discount_type, 'fixed', 'Autosave preserves the discount type and value');
+    // Remove the test row through its real control and continue the existing editor checks.
+    discountSettings.querySelector('[title="Entfernen"]').click();
+    await tick();
+    assert.equal(block.items.length, 5);
+    assert.match(tableSummary.querySelector('.table-total-gross').textContent, /178,50/, 'Removing the discount restores the totals');
     state.selectSection(0);
     await tick();
     assert.ok(document.querySelector('.tiptap'), 'Tiptap remounts when switching sections');
@@ -483,8 +520,8 @@ if (mode === 'template-editor') {
     assert.equal(state.section.blocks.length, before + 1, 'Add-text button is wired');
     assert.equal(document.querySelectorAll('.tiptap').length, 2, 'New text block gets its own editor');
     await state.save();
-    assert.equal(state.revision, 2);
-    assert.equal(calls[0].body.content.sections[1].blocks[0].items.length, 5, 'Autosave contains all changes');
+    assert.equal(state.revision, 3);
+    assert.equal(calls.at(-1).body.content.sections[1].blocks[0].items.length, 5, 'Autosave contains all changes');
     assert.equal(state.dirty, false);
     state.meta.title = 'Conflicting edit';
     state.changed();

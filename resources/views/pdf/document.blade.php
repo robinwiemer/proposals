@@ -36,7 +36,18 @@
     @if($block['type']==='video' && !empty($block['video_url']))<p>Video: <a href="{{ $block['video_url'] }}">{{ $block['video_url'] }}</a></p>@endif
     @if($block['type']==='pricing')
     <h2>{{ $block['title']??'Ihre Investition' }}</h2><table class="pricing"><thead><tr><th style="width:49%">Leistung</th><th style="width:11%">Menge</th><th style="width:20%">Einzelpreis netto</th><th style="width:20%">Gesamt netto</th></tr></thead><tbody>
-        @foreach($block['items'] as $item)@php($line=$totals['lines'][$item['id']])<tr class="{{ $line['included']?'':'excluded' }}"><td><strong>{{ $item['name'] }}</strong><br>{{ $item['description'] }}<br><small>{{ $line['included']?'Ausgewählt':'Nicht ausgewählt' }} · {{ $item['tax_rate'] }} % Steuer @if((float)$item['discount_value']>0) · Rabatt {{ $item['discount_value'] }}{{ $item['discount_type']==='percent'?' %':' '.$snapshot['currency'] }}@endif</small></td><td>{{ $line['quantity'] }}</td><td class="amount">{{ number_format((float)$item['unit_price'],2,',','.') }} {{ $snapshot['currency'] }}</td><td class="amount">{{ \App\Services\Pricing::format($line['net'],$snapshot['currency']) }}<br><small>{{ ['once'=>'einmalig','month'=>'pro Monat','year'=>'pro Jahr'][$item['billing']] }}</small></td></tr>@endforeach
+        @foreach($block['items'] as $item)
+        @php($line=$totals['lines'][$item['id']])
+        <tr class="{{ $line['included']?'':'excluded' }}">
+            <td><strong>{{ $item['name'] }}</strong><br>{{ $item['description'] }}<br><small>
+                @if($item['kind']==='discount')@include('discount-description')
+                @else{{ $line['included']?'Ausgewählt':'Nicht ausgewählt' }} · {{ $item['tax_rate'] }} % Steuer @if((float)$item['discount_value']>0) · Rabatt {{ $item['discount_value'] }}{{ $item['discount_type']==='percent'?' %':' '.$snapshot['currency'] }}@endif @endif
+            </small></td>
+            <td>{{ $item['kind']==='discount'?'—':$line['quantity'] }}</td>
+            <td class="amount">@if($item['kind']==='discount')—@else{{ number_format((float)$item['unit_price'],2,',','.') }} {{ $snapshot['currency'] }}@endif</td>
+            <td class="amount">{{ \App\Services\Pricing::format($line['net'],$snapshot['currency']) }}@if($item['kind']!=='discount')<br><small>{{ ['once'=>'einmalig','month'=>'pro Monat','year'=>'pro Jahr'][$item['billing']] }}</small>@endif</td>
+        </tr>
+        @endforeach
     </tbody></table>
     <table class="totals table-totals" aria-label="Summen dieser Preistabelle">
         @foreach(\App\Services\Pricing::tableTotals($block, $totals) as $period=>$amounts)

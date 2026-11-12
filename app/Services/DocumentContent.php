@@ -49,7 +49,7 @@ class DocumentContent
             'sections.*.blocks.*.items.*.quantity' => 'required|numeric|min:0.001|max:100000|decimal:0,3',
             'sections.*.blocks.*.items.*.tax_rate' => 'required|numeric|min:0|max:100|decimal:0,2',
             'sections.*.blocks.*.items.*.billing' => 'required|in:once,month,year',
-            'sections.*.blocks.*.items.*.kind' => 'required|in:fixed,optional,choice',
+            'sections.*.blocks.*.items.*.kind' => 'required|in:fixed,optional,choice,discount',
             'sections.*.blocks.*.items.*.selected' => 'sometimes|boolean',
             'sections.*.blocks.*.items.*.editable_quantity' => 'sometimes|boolean',
             'sections.*.blocks.*.items.*.discount_type' => 'required|in:percent,fixed',
@@ -69,9 +69,15 @@ class DocumentContent
                 if (!empty($block['video_url']) && !$this->videoEmbed($block['video_url'])) {
                     throw ValidationException::withMessages(['content' => 'Videos bitte als gültigen YouTube- oder Vimeo-Link einfügen.']);
                 }
-                foreach ($block['items'] ?? [] as $item) {
+                foreach ($block['items'] ?? [] as $index => $item) {
                     if ($item['discount_type'] === 'percent' && (float) $item['discount_value'] > 100) {
                         throw ValidationException::withMessages(['content' => 'Ein prozentualer Rabatt darf höchstens 100 % betragen.']);
+                    }
+                    if ($item['kind'] === 'discount') {
+                        $block['items'][$index] = array_replace($item, [
+                            'unit_price' => '0', 'quantity' => '1', 'tax_rate' => '0', 'billing' => 'once',
+                            'selected' => false, 'editable_quantity' => false,
+                        ]);
                     }
                 }
             }
