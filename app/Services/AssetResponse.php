@@ -30,7 +30,7 @@ class AssetResponse
         // from a previous source. Cache files stay outside the public directory.
         $key = $this->key($asset, $source);
         $contents = $cover
-            ? Cache::store('asset_images')->remember('cover-1920-jpeg82-v1:'.$key, now()->addDay(), fn () => app(CoverImage::class)->render($this->contents($asset, $key)))
+            ? $this->cached('cover-1920-jpeg82-v1:'.$key, fn () => app(CoverImage::class)->render($this->contents($asset, $key)))
             : $this->contents($asset, $key);
         $headers['Content-Length'] = (string) strlen($contents);
 
@@ -51,12 +51,32 @@ class AssetResponse
 
     private function contents(Asset $asset, string $key): string
     {
-        return Cache::store('asset_images')->remember($key, now()->addDay(), function () use ($asset) {
+        return $this->cached($key, fn () => retry(2, function () use ($asset) {
             $contents = $asset->storage()->get($asset->path);
             if (!is_string($contents) || strlen($contents) !== (int) $asset->size) {
                 throw UnableToReadFile::fromLocation($asset->path, 'Bild ist nicht vollständig lesbar.');
             }
             return $contents;
-        });
+        }, 100, fn (\Throwable $exception) => $exception instanceof UnableToReadFile));
+    }
+
+    private function cached(string $key, \Closure $read): string
+    {
+        // A disposable file cache must never make a readable S3 image fail,
+        // e.g. while deployment cleanup removes a cache directory.
+        try {
+            $contents = Cache::store('asset_images')->get($key);
+            if (is_string($contents) && $contents !== '') return $contents;
+        } catch (\Exception $exception) {
+            report($exception);
+        }
+
+        $contents = $read();
+        try {
+            Cache::store('asset_images')->put($key, $contents, now()->addDay());
+        } catch (\Exception $exception) {
+            report($exception);
+        }
+        return $contents;
     }
 }

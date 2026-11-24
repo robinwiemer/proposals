@@ -25,9 +25,9 @@ class MenuLogoTest extends TestCase
         $this->actingAs($this->admin);
     }
 
-    private function upload(string $name): Asset
+    private function upload(string $name, int $width = 160): Asset
     {
-        $response = $this->postJson(route('assets.store'), ['file' => UploadedFile::fake()->image($name, 160, 55)])->assertOk();
+        $response = $this->postJson(route('assets.store'), ['file' => UploadedFile::fake()->image($name, $width, 55)])->assertOk();
         return Asset::findOrFail($response->json('id'));
     }
 
@@ -95,14 +95,14 @@ class MenuLogoTest extends TestCase
 
         foreach ([route('proposals.preview', $proposal), route('templates.preview', $template)] as $url) {
             $this->get($url)->assertOk()
-                ->assertSee('class="document-menu-logo" src="'.route('assets.show', $menu).'"', false)
-                ->assertSee('class="web-cover-logo" src="'.route('assets.show', $cover).'"', false);
+                ->assertSee('class="document-menu-logo" src="'.route('assets.menu-logo', [], false).'"', false)
+                ->assertSee('class="web-cover-logo" src="'.route('assets.show', $cover, false).'"', false);
         }
         auth()->logout();
         $this->get($recipient->link())->assertOk()
-            ->assertSee('class="document-menu-logo" src="'.route('public.asset', [$recipient->token, $menu]).'"', false)
-            ->assertSee('class="web-cover-logo" src="'.route('public.asset', [$recipient->token, $cover]).'"', false);
-        $image = $this->get(route('public.asset', [$recipient->token, $menu]))->assertOk()
+            ->assertSee('class="document-menu-logo" src="'.route('public.menu-logo', $recipient->token, false).'"', false)
+            ->assertSee('class="web-cover-logo" src="'.route('public.asset', [$recipient->token, $cover], false).'"', false);
+        $image = $this->get(route('public.menu-logo', $recipient->token))->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->assertSame($menu->storage()->get($menu->path), $image->streamedContent());
 
@@ -114,6 +114,76 @@ class MenuLogoTest extends TestCase
             $this->assertArrayHasKey($company->id, $pdf['images']);
         } finally { $pdf['pdfImages']->cleanup(); }
         $this->assertSame($before, $version->fresh()->getAttributes());
+    }
+
+    public function test_menu_logo_from_an_open_document_still_loads_after_replacement(): void
+    {
+        $old = $this->upload('old.png');
+        $new = $this->upload('new.png', 220);
+        $this->assertNotSame($old->storage()->get($old->path), $new->storage()->get($new->path));
+        $this->put(route('settings.update'), array_replace(Setting::current(), ['menu_logo' => $old->id]))->assertSessionHasNoErrors();
+        $proposal = $this->proposal();
+        $workflow = app(ProposalWorkflow::class);
+        $version = $workflow->publish($proposal, 1);
+        $before = $version->fresh()->getAttributes();
+        $recipient = $workflow->recipient($proposal->fresh(), ['name' => 'Alex', 'email' => 'alex@example.test', 'is_signer' => true]);
+        auth()->logout();
+
+        $page = $this->get($recipient->link())->assertOk()->getContent();
+        preg_match('/class="document-menu-logo" src="([^"]+)"[^>]*>/', $page, $matches);
+        $this->assertNotEmpty($matches);
+        $logoUrl = html_entity_decode($matches[1]);
+        $this->assertStringContainsString('loading="eager"', $matches[0]);
+        $this->assertSame($old->storage()->get($old->path), $this->get($logoUrl)->assertOk()->streamedContent());
+
+        $this->actingAs($this->admin)->put(route('settings.update'), array_replace(Setting::current(), ['menu_logo' => $new->id]))->assertSessionHasNoErrors();
+        $old->storage()->delete($old->path);
+        $old->delete();
+        auth()->logout();
+        $this->assertSame($new->storage()->get($new->path), $this->get($logoUrl)->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')->streamedContent());
+        $this->assertSame($before, $version->fresh()->getAttributes());
+
+        $this->get('/p/invalid/menulogo')->assertNotFound();
+        $recipient->update(['revoked_at' => now()]);
+        $this->get($logoUrl)->assertGone();
+        $this->get(route('assets.menu-logo'))->assertRedirect(route('login'));
+        $this->actingAs($this->admin)->get(route('assets.menu-logo'))->assertOk()->streamedContent();
+        $this->put(route('settings.update'), array_replace(Setting::current(), ['menu_logo' => null]))->assertSessionHasNoErrors();
+        $this->get(route('assets.menu-logo'))->assertNotFound();
+    }
+
+    public function test_all_document_images_use_the_browser_origin_behind_an_https_proxy(): void
+    {
+        $cover = $this->upload('cover.png');
+        $menu = $this->upload('menu.png');
+        $this->put(route('settings.update'), array_replace(Setting::current(), ['menu_logo' => $menu->id]))->assertSessionHasNoErrors();
+        $proposal = $this->proposal($cover);
+        $template = Template::create(['name' => 'Proxy-Vorschau', 'content' => $proposal->content]);
+        $workflow = app(ProposalWorkflow::class);
+        $workflow->publish($proposal, 1);
+        $recipient = $workflow->recipient($proposal->fresh(), ['name' => 'Alex', 'email' => 'alex@example.test', 'is_signer' => true]);
+
+        // Simulate URL generation using the internal HTTP origin of a proxy.
+        \Illuminate\Support\Facades\URL::forceRootUrl('http://internal.example.test');
+        \Illuminate\Support\Facades\URL::forceScheme('http');
+        try {
+            $urls = [route('proposals.preview', $proposal), route('templates.preview', $template), $recipient->link()];
+            foreach ($urls as $url) {
+                if ($url === $recipient->link()) auth()->logout();
+                $page = $this->get($url)->assertOk()->getContent();
+                preg_match_all('/<img\b[^>]*src="([^"]+)"/', $page, $matches);
+                $this->assertCount(2, $matches[1]);
+                foreach ($matches[1] as $imageUrl) {
+                    $this->assertStringStartsWith('/', $imageUrl);
+                    $this->assertStringNotContainsString('internal.example.test', $imageUrl);
+                    $this->get(html_entity_decode($imageUrl))->assertOk()->streamedContent();
+                }
+            }
+        } finally {
+            \Illuminate\Support\Facades\URL::forceRootUrl(null);
+            \Illuminate\Support\Facades\URL::forceScheme(null);
+        }
     }
 
     public function test_only_the_current_menu_logo_is_accessible_through_a_valid_recipient_link(): void

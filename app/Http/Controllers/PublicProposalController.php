@@ -79,6 +79,12 @@ class PublicProposalController extends Controller
         if (!auth()->check()) $workflow->event($recipient->proposal, 'downloaded', [], $recipient);
         return $response;
     }
+    public function menuLogo(string $token, ProposalWorkflow $workflow, AssetResponse $images)
+    {
+        $workflow->resolve($token);
+        $asset = Asset::findOrFail(Setting::current()['menu_logo']);
+        return $images->response($asset);
+    }
     public function asset(string $token, Asset $asset, ProposalWorkflow $workflow, DocumentContent $documents, AssetResponse $images, Request $request)
     {
         $recipient = $workflow->resolve($token);

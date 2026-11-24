@@ -8,7 +8,7 @@ use Aws\{MockHandler, Result};
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\{Cache, Storage};
 use League\Flysystem\UnableToWriteFile;
 use Tests\TestCase;
 
@@ -107,10 +107,37 @@ class AssetStorageTest extends TestCase
     {
         $asset = $this->upload('s3');
         $bytes = $asset->storage()->get($asset->path);
-        $handler = $this->mockS3Reads([substr($bytes, 0, -1), $bytes]);
+        $handler = $this->mockS3Reads([substr($bytes, 0, -1), substr($bytes, 0, -1), $bytes]);
 
         $this->get(route('assets.show', $asset))->assertStatus(500);
         $this->assertSame($bytes, $this->get(route('assets.show', $asset))->assertOk()->streamedContent());
+        $this->assertCount(0, $handler);
+    }
+
+    public function test_a_transient_incomplete_download_recovers_without_a_broken_image(): void
+    {
+        $asset = $this->upload('s3');
+        $bytes = $asset->storage()->get($asset->path);
+        $handler = $this->mockS3Reads([substr($bytes, 0, -1), $bytes]);
+        $url = route('assets.show', $asset);
+        $this->assertSame($bytes, $this->get($url)->assertOk()->streamedContent());
+        $this->assertSame($bytes, $this->get($url)->assertOk()->streamedContent());
+        $this->assertCount(0, $handler);
+    }
+
+    public function test_cache_read_or_write_failures_do_not_hide_readable_remote_images(): void
+    {
+        $asset = $this->upload('s3');
+        $bytes = $asset->storage()->get($asset->path);
+        $handler = $this->mockS3Reads([$bytes]);
+        $cache = \Mockery::mock(\Illuminate\Contracts\Cache\Repository::class);
+        $cache->shouldReceive('get')->once()->andThrow(new \RuntimeException('Cache read failed'));
+        $cache->shouldReceive('put')->once()->andThrow(new \RuntimeException('Cache write failed'));
+        Cache::shouldReceive('store')->with('asset_images')->twice()->andReturn($cache);
+
+        $response = $this->get(route('assets.show', $asset))->assertOk()
+            ->assertHeader('Content-Type', 'image/png')->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertSame($bytes, $response->streamedContent());
         $this->assertCount(0, $handler);
     }
 

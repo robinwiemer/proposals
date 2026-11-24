@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Asset, Customer, Proposal, Recipient, User};
+use App\Models\{Asset, Customer, Proposal, Recipient, Setting, User};
 use App\Services\{DocumentContent, ProposalWorkflow};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -65,12 +65,26 @@ class PublicRateLimitTest extends TestCase
 
     public function test_exhausting_activity_or_pdf_limits_does_not_block_signing(): void
     {
-        $assetUrl = route('public.asset', [$this->recipient->token, $this->asset]);
-        for ($i = 0; $i < 180; $i++) $this->get($assetUrl)->assertOk();
-        $this->getJson($assetUrl)->assertStatus(429)->assertHeader('Retry-After');
+        $activityUrl = route('public.event', $this->recipient->token);
+        for ($i = 0; $i < 180; $i++) $this->postJson($activityUrl, [])->assertUnprocessable();
+        $this->postJson($activityUrl, [])->assertStatus(429)->assertHeader('Retry-After');
+        Setting::create(['id' => 1, 'data' => ['menu_logo' => $this->asset->id]]);
+        $this->get(route('public.asset', [$this->recipient->token, $this->asset]))->assertOk()->streamedContent();
+        $this->get(route('public.menu-logo', $this->recipient->token))->assertOk()->streamedContent();
         $pdfUrl = route('public.pdf', $this->recipient->token);
         for ($i = 0; $i < 10; $i++) $this->getJson($pdfUrl)->assertForbidden();
         $this->getJson($pdfUrl)->assertStatus(429);
+        $this->postJson(route('public.accept', $this->recipient->token), $this->signature())->assertOk();
+    }
+
+    public function test_media_limits_are_separate_for_other_readers_pages_and_signatures(): void
+    {
+        $assetUrl = route('public.asset', [$this->recipient->token, $this->asset]);
+        for ($i = 0; $i < 600; $i++) $this->get($assetUrl)->assertOk();
+        $this->get($assetUrl)->assertStatus(429)->assertHeader('Retry-After');
+        $reader = app(ProposalWorkflow::class)->recipient($this->proposal, ['name' => 'Kim', 'email' => 'kim@example.test', 'is_signer' => false]);
+        $this->get(route('public.asset', [$reader->token, $this->asset]))->assertOk()->streamedContent();
+        $this->get($this->recipient->link())->assertOk();
         $this->postJson(route('public.accept', $this->recipient->token), $this->signature())->assertOk();
     }
 

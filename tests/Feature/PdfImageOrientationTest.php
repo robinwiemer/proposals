@@ -94,7 +94,7 @@ class PdfImageOrientationTest extends TestCase
             $data['pdfImages']->cleanup();
         }
         $web = $renderer->data($proposal->fresh(), published: true);
-        $this->assertSame(route('assets.show', $asset), $web['images'][$asset->id]);
+        $this->assertSame(route('assets.show', $asset, false), $web['images'][$asset->id]);
         $temporaryBefore = glob(storage_path('app/private/pdf-tmp/image-*'));
         $pdf = $renderer->pdf($proposal->fresh())->getOriginalContent();
         $this->assertMatchesRegularExpression('/\/Width 80\s+\/Height 120/', $pdf);

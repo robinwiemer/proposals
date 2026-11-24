@@ -12,6 +12,9 @@ Route::prefix('/p/{token}')->middleware('private.response')->name('public.')->gr
         Route::get('/', [PublicProposalController::class, 'show'])->name('show');
         Route::post('/auswahl', [PublicProposalController::class, 'select'])->name('select');
         Route::post('/ereignisse', [PublicProposalController::class, 'event'])->name('event');
+    });
+    Route::middleware('throttle:proposal-media')->group(function () {
+        Route::get('/menulogo', [PublicProposalController::class, 'menuLogo'])->name('menu-logo');
         Route::get('/bilder/{asset}', [PublicProposalController::class, 'asset'])->name('asset');
     });
     Route::post('/annehmen', [PublicProposalController::class, 'accept'])->middleware('throttle:proposal-accept')->name('accept');
@@ -43,6 +46,7 @@ Route::middleware(['auth', 'active', 'private.response'])->group(function () {
     Route::post('/bausteine', [LibraryController::class, 'snippet'])->name('snippets.store');
     Route::delete('/bausteine/{snippet}', [LibraryController::class, 'deleteSnippet'])->name('snippets.destroy');
     Route::post('/bilder', [AssetController::class, 'store'])->name('assets.store');
+    Route::get('/bilder/menulogo', [AssetController::class, 'menuLogo'])->name('assets.menu-logo');
     Route::get('/bilder/{asset}', [AssetController::class, 'show'])->name('assets.show');
     Route::get('/profil', [TeamController::class, 'profile'])->name('profile.edit');
     Route::put('/profil', [TeamController::class, 'saveProfile'])->name('profile.update');

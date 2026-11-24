@@ -46,7 +46,7 @@ class StudioTemplateTest extends TestCase
             ->assertSee('design-studio')->assertSee('web-cover--image')->assertSee('web-cover-logo')
             ->assertSee('Dein neuer Sound')->assertSee('Beispielkunde')
             ->assertSee('height:320px;max-height:none;object-fit:cover', false)
-            ->assertSee(route('assets.show', $content['cover']['logo_asset_id']));
+            ->assertSee(route('assets.show', $content['cover']['logo_asset_id'], false));
         $this->assertDatabaseCount('proposals', 0);
 
         $customer = Customer::create(['company' => 'Neuer Künstler', 'address' => 'Studiostraße 1']);

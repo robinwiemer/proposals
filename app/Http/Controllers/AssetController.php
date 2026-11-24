@@ -1,6 +1,6 @@
 <?php
 namespace App\Http\Controllers;
-use App\Models\Asset;
+use App\Models\{Asset, Setting};
 use App\Services\AssetResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -20,7 +20,12 @@ class AssetController extends Controller
             Storage::disk($disk)->delete($path);
             throw $exception;
         }
-        return response()->json(['id' => $asset->id, 'url' => route('assets.show', $asset)]);
+        return response()->json(['id' => $asset->id, 'url' => route('assets.show', $asset, false)]);
+    }
+    public function menuLogo(AssetResponse $images)
+    {
+        $asset = Asset::findOrFail(Setting::current()['menu_logo']);
+        return $images->response($asset);
     }
     public function show(Asset $asset, AssetResponse $images, Request $request)
     {

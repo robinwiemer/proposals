@@ -40,9 +40,14 @@ class AppServiceProvider extends ServiceProvider
                 : response($message, 429, $headers);
         };
 
-        // Reading, media and tracking must never consume signature attempts.
+        // Reading and tracking must never consume image or signature attempts.
         RateLimiter::for('proposal-activity', fn (Request $request) =>
             Limit::perMinute(180)->by($request->ip())->response($retry));
+
+        RateLimiter::for('proposal-media', fn (Request $request) => [
+            Limit::perMinute(1800)->by('ip:'.$request->ip())->response($retry),
+            Limit::perMinute(600)->by('recipient:'.hash('sha256', $request->route('token').'|'.$request->ip()))->response($retry),
+        ]);
 
         foreach (['proposal-accept', 'proposal-decline', 'proposal-pdf'] as $action) {
             RateLimiter::for($action, fn (Request $request) => [

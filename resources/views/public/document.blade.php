@@ -31,7 +31,7 @@ $coverLogo=$images[$cover['logo_asset_id']??'']??null;
         </div>
     </header>
     <aside class="document-sidebar" x-show="!showCover" x-cloak style="@foreach($menuStyles as $property=>$value){{ $property }}:{{ $value }};@endforeach">
-        <div class="company-name">@if($menuLogo)<img class="document-menu-logo" src="{{ $menuLogo }}" alt="{{ $snapshot['brand']['company'] }}" loading="lazy" decoding="async">@else{{ $snapshot['brand']['company'] }}@endif</div>
+        <div class="company-name">@if($menuLogo)<img class="document-menu-logo" src="{{ $menuLogo }}" alt="{{ $snapshot['brand']['company'] }}" loading="eager" decoding="async">@else{{ $snapshot['brand']['company'] }}@endif</div>
         <nav aria-label="Angebotsabschnitte">@foreach($snapshot['content']['sections'] as $section)<a href="#section-{{ $section['id'] }}" @click="navigate($event)" :aria-current="!continuousScroll && currentPanel===@js('section-'.$section['id']) ? 'page' : null">{{ $section['title'] }}</a>@endforeach</nav>
         <div class="sidebar-bottom"><div class="divider"></div><p class="small muted">{{ $snapshot['number'] }}</p><p class="small muted" style="margin-top:6px">Für {{ $snapshot['customer']['company'] }}</p>@if($snapshot['expires_at'])<p class="field-help">Gültig bis {{ \Carbon\Carbon::parse($snapshot['expires_at'])->format('d.m.Y') }}</p>@endif</div>
     </aside>

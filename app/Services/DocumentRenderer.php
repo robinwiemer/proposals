@@ -56,7 +56,9 @@ class DocumentRenderer
     private function menuLogo(array $settings, ?Recipient $recipient = null): ?string
     {
         $asset = !empty($settings['menu_logo']) ? Asset::find($settings['menu_logo']) : null;
-        return $asset ? ($recipient ? route('public.asset', [$recipient->token, $asset->id]) : route('assets.show', $asset)) : null;
+        // Resolve the current logo when the image is requested, too. An open
+        // document must not retain a stale asset URL after settings change.
+        return $asset ? ($recipient ? route('public.menu-logo', $recipient->token, false) : route('assets.menu-logo', [], false)) : null;
     }
     private function images(array $snapshot, ?Recipient $recipient = null, ?PdfImages $pdfImages = null): array
     {
@@ -64,7 +66,7 @@ class DocumentRenderer
         foreach (Asset::whereIn('id', app(DocumentContent::class)->assetIds($snapshot))->get() as $asset) {
             $images[$asset->id] = $pdfImages
                 ? $pdfImages->source($asset)
-                : ($recipient ? route('public.asset', [$recipient->token, $asset->id]) : route('assets.show', $asset));
+                : ($recipient ? route('public.asset', [$recipient->token, $asset->id], false) : route('assets.show', $asset, false));
         }
         return $images;
     }

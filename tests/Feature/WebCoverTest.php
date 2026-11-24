@@ -37,7 +37,7 @@ class WebCoverTest extends TestCase
     public function test_cover_is_preloaded_and_content_images_wait_until_needed(): void
     {
         $cover = app(DocumentContent::class)->coverAssetId($this->template->content);
-        $url = route('assets.show', ['asset' => $cover, 'variant' => 'cover']);
+        $url = route('assets.show', ['asset' => $cover, 'variant' => 'cover'], false);
         $response = $this->actingAs($this->user)->get(route('templates.preview', $this->template))->assertOk()
             ->assertSee('<link rel="preload" as="image" href="'.$url.'" fetchpriority="high">', false)
             ->assertSee('url('.$url.')', false);
@@ -77,7 +77,7 @@ class WebCoverTest extends TestCase
         $this->assertStringContainsString('<div class="studio-cover-photo"><img src="'.$pdfData['images'][$asset->id].'"', $pdf);
         $this->assertStringContainsString('<div class="studio-cover-slope">', $pdf);
         $this->get(route('proposals.preview', $proposal))->assertOk()
-            ->assertSee(route('assets.show', $asset))->assertSee('Angebot öffnen');
+            ->assertSee(route('assets.show', $asset, false))->assertSee('Angebot öffnen');
         $this->assertSame($asset->id, $renderer->data($proposal)['coverAssetId']);
 
         $workflow = app(ProposalWorkflow::class);
@@ -88,7 +88,7 @@ class WebCoverTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->get(route('assets.show', $asset))->assertRedirect(route('login'));
         $this->get(route('public.asset', [$recipient->token, $asset]))->assertOk();
-        $this->get($recipient->link())->assertOk()->assertSee(route('public.asset', [$recipient->token, $asset]));
+        $this->get($recipient->link())->assertOk()->assertSee(route('public.asset', [$recipient->token, $asset], false));
 
         $content['cover']['asset_id'] = null;
         $proposal->update(['content' => $content]);

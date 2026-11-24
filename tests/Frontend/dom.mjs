@@ -404,6 +404,11 @@ if (mode === 'template-editor') {
 } else if (mode === 'studio') {
     assert.ok(document.querySelector('.editor-paper.design-studio'));
     assert.ok(document.querySelector('.web-cover-logo[src]'));
+    const coverStyles = document.createElement('style');
+    coverStyles.textContent = await readFile('resources/css/web-cover.css', 'utf8');
+    document.head.append(coverStyles);
+    const coverLogo = document.querySelector('.web-cover-logo');
+    assert.ok(['', 'none'].includes(getComputedStyle(coverLogo).filter), 'Cover logos keep their original colors on studio photos');
     const coverImage = state.content.cover.asset_id;
     assert.equal(Object.hasOwn(state.content.cover, 'web_asset_id'), false);
     assert.ok(state.coverStyle().backgroundImage.includes(coverImage), 'Web cover uses the shared title image');
