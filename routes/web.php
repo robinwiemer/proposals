@@ -41,6 +41,7 @@ Route::middleware(['auth', 'active', 'private.response'])->group(function () {
     Route::get('/vorlagen/{template}/vorschau', [LibraryController::class, 'preview'])->name('templates.preview');
     Route::post('/vorlagen/{template}/vorschau/auswahl', [LibraryController::class, 'previewPrice'])->name('templates.preview-price');
     Route::put('/vorlagen/{template}', [LibraryController::class, 'update'])->name('templates.update');
+    Route::patch('/vorlagen/{template}/name', [LibraryController::class, 'rename'])->name('templates.rename');
     Route::delete('/vorlagen/{template}', [LibraryController::class, 'destroy'])->name('templates.destroy');
     Route::post('/vorlagen/{template}/duplizieren', [LibraryController::class, 'duplicate'])->name('templates.duplicate');
     Route::post('/bausteine', [LibraryController::class, 'snippet'])->name('snippets.store');

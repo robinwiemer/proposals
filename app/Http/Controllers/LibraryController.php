@@ -44,6 +44,16 @@ class LibraryController extends Controller
         }, 5);
         return response()->json(['revision' => $revision, 'saved_at' => now()->format('H:i:s')]);
     }
+    public function rename(Request $request, Template $template)
+    {
+        $data = $request->validate(['name' => 'required|string|max:150']);
+        DB::transaction(function () use ($template, $data) {
+            $fresh = Template::lockForUpdate()->findOrFail($template->id);
+            $fresh->update(['name' => $data['name'], 'revision' => $fresh->revision + 1]);
+        }, 5);
+
+        return redirect()->route('templates.index')->with('success', 'Vorlage umbenannt.');
+    }
     public function duplicate(Template $template)
     {
         $copy = $template->replicate(); $copy->name .= ' – Kopie'; $copy->revision = 1; $copy->save();
