@@ -92,9 +92,18 @@ class DocumentRenderer
         if ($recipient) abort_unless($proposal->canDownloadCustomerPdf(), 403, 'Der PDF-Download ist für dieses Angebot nicht freigegeben.');
         $data = $this->data($proposal, $recipient, true, true);
         try {
-            return Pdf::loadView('pdf.document', $data)->setPaper('a4')
-                ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false, 'defaultFont' => 'DejaVu Sans'])
-                ->download($proposal->number.'.pdf');
+            $pdf = Pdf::loadView('pdf.document', $data)->setPaper('a4')
+                ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'isJavascriptEnabled' => false, 'defaultFont' => 'DejaVu Sans']);
+            $dompdf = $pdf->getDomPDF();
+            $canvas = new FilesystemPathCpdfAdapter(
+                $dompdf->getPaperSize(),
+                $dompdf->getPaperOrientation(),
+                $dompdf,
+            );
+            $dompdf->setCanvas($canvas);
+            $dompdf->getFontMetrics()->setCanvas($canvas);
+
+            return $pdf->download($proposal->number.'.pdf');
         } finally {
             $data['pdfImages']->cleanup();
         }
