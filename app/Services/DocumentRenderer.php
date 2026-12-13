@@ -26,7 +26,9 @@ class DocumentRenderer
             $coverAssetId = app(DocumentContent::class)->coverAssetId($snapshot['content']);
             $legacyPdfCover = $pdf && app(DocumentContent::class)->isLegacyStudioCover($coverAssetId);
             $pdfCoverStyle = $pdf ? $this->pdfCoverStyle($images[$coverAssetId ?? ''] ?? null) : '';
-            return compact('proposal', 'recipient', 'snapshot', 'signature', 'totals', 'images', 'pdf', 'pdfImages', 'isPublished', 'isContract', 'continuousScroll', 'menuStyles', 'menuLogo', 'coverAssetId', 'legacyPdfCover', 'pdfCoverStyle');
+            $coverLogo = $images[$snapshot['content']['cover']['logo_asset_id'] ?? ''] ?? null;
+            $pdfCoverLogo = $pdfImages && $coverLogo ? $pdfImages->blackLogo($coverLogo) : null;
+            return compact('proposal', 'recipient', 'snapshot', 'signature', 'totals', 'images', 'pdf', 'pdfImages', 'isPublished', 'isContract', 'continuousScroll', 'menuStyles', 'menuLogo', 'coverAssetId', 'legacyPdfCover', 'pdfCoverStyle', 'pdfCoverLogo');
         } catch (\Throwable $exception) {
             $pdfImages?->cleanup();
             throw $exception;
@@ -71,7 +73,8 @@ class DocumentRenderer
     private function images(array $snapshot, ?Recipient $recipient = null, ?PdfImages $pdfImages = null): array
     {
         $images = [];
-        foreach (Asset::whereIn('id', app(DocumentContent::class)->assetIds($snapshot))->get() as $asset) {
+        $assetIds = app(DocumentContent::class)->assetIds($pdfImages ? ['content' => $snapshot['content']] : $snapshot);
+        foreach (Asset::whereIn('id', $assetIds)->get() as $asset) {
             $images[$asset->id] = $pdfImages
                 ? $pdfImages->source($asset)
                 : ($recipient ? route('public.asset', [$recipient->token, $asset->id], false) : route('assets.show', $asset, false));

@@ -12,6 +12,9 @@ class Asset extends Model
 
     public function storage(): FilesystemAdapter
     {
-        return Storage::disk($this->disk);
+        // Older uploads can reference the private S3 disk by its former name.
+        $disk = $this->disk === 'private' && config('filesystems.disks.private') === null ? 's3' : $this->disk;
+
+        return Storage::disk($disk);
     }
 }

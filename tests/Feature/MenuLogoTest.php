@@ -76,7 +76,18 @@ class MenuLogoTest extends TestCase
     public function test_menu_logo_is_separate_from_cover_and_pdf_and_works_on_existing_customer_links(): void
     {
         $company = $this->upload('company.png');
-        $cover = $this->upload('cover.png');
+        $image = imagecreatetruecolor(160, 55);
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+        imagefill($image, 0, 0, imagecolorallocatealpha($image, 255, 255, 255, 127));
+        imagefilledrectangle($image, 20, 10, 70, 45, imagecolorallocate($image, 215, 45, 80));
+        imagefilledrectangle($image, 90, 10, 140, 45, imagecolorallocatealpha($image, 255, 255, 255, 64));
+        ob_start();
+        imagepng($image);
+        $coverBytes = ob_get_clean();
+        imagedestroy($image);
+        $upload = $this->postJson(route('assets.store'), ['file' => UploadedFile::fake()->createWithContent('cover.png', $coverBytes)])->assertOk();
+        $cover = Asset::findOrFail($upload->json('id'));
         $menu = $this->upload('menu.png');
         Setting::create(['id' => 1, 'data' => array_replace(Setting::defaults(), ['logo' => $company->id])]);
         $proposal = $this->proposal($cover);
@@ -111,7 +122,14 @@ class MenuLogoTest extends TestCase
             $this->assertNull($pdf['menuLogo']);
             $this->assertArrayNotHasKey($menu->id, $pdf['images']);
             $this->assertArrayHasKey($cover->id, $pdf['images']);
-            $this->assertArrayHasKey($company->id, $pdf['images']);
+            $this->assertArrayNotHasKey($company->id, $pdf['images']);
+            $logo = imagecreatefrompng($pdf['pdfCoverLogo']);
+            $this->assertSame(0x7f000000, imagecolorat($logo, 0, 0));
+            $this->assertSame(0x00000000, imagecolorat($logo, 35, 25));
+            $this->assertSame(0x40000000, imagecolorat($logo, 110, 25));
+            imagedestroy($logo);
+            $this->assertSame($coverBytes, Storage::disk('s3')->get($cover->path));
+            $this->assertStringContainsString('src="'.$pdf['pdfCoverLogo'].'"', view('pdf.document', $pdf)->render());
         } finally { $pdf['pdfImages']->cleanup(); }
         $this->assertSame($before, $version->fresh()->getAttributes());
     }

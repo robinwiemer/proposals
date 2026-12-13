@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\{Asset, Delivery, Proposal, Setting};
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use League\Flysystem\FilesystemException;
 use Throwable;
@@ -69,10 +68,7 @@ class ProposalMailer
         }
 
         try {
-            // Existing uploads can reference the private S3 disk by its older name.
-            $storage = $asset->disk === 'private' && config('filesystems.disks.private') === null
-                ? Storage::disk('s3') : $asset->storage();
-            $contents = $storage->get($asset->path);
+            $contents = $asset->storage()->get($asset->path);
         } catch (FilesystemException|InvalidArgumentException) {
             return null;
         }

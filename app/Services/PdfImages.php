@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Asset;
+use GdImage;
 use Illuminate\Support\Facades\File;
 use League\Flysystem\UnableToReadFile;
 
@@ -14,6 +15,60 @@ class PdfImages
     {
         $path = $this->localPath($asset);
         return 'file://'.$this->orient($path);
+    }
+
+    public function blackLogo(string $source): string
+    {
+        $size = @getimagesize($source);
+        $original = match ($size[2] ?? null) {
+            IMAGETYPE_PNG => @imagecreatefrompng($source),
+            IMAGETYPE_JPEG => @imagecreatefromjpeg($source),
+            IMAGETYPE_WEBP => @imagecreatefromwebp($source),
+            default => false,
+        };
+        if ($original === false) throw UnableToReadFile::fromLocation($source);
+
+        $scale = min(1, 800 / max($size[0], $size[1]));
+        $width = max(1, (int) round($size[0] * $scale));
+        $height = max(1, (int) round($size[1] * $scale));
+        $logo = imagecreatetruecolor($width, $height);
+        try {
+            imagealphablending($logo, false);
+            imagesavealpha($logo, true);
+            imagecopyresampled($logo, $original, 0, 0, 0, 0, $width, $height, $size[0], $size[1]);
+
+            $hasTransparency = $this->hasTransparency($logo);
+            for ($y = 0; $y < $height; $y++) {
+                for ($x = 0; $x < $width; $x++) {
+                    $pixel = imagecolorat($logo, $x, $y);
+                    // For opaque uploads, remove the white matte while retaining smooth edges.
+                    $lightness = min(($pixel >> 16) & 255, ($pixel >> 8) & 255, $pixel & 255);
+                    $alpha = $hasTransparency ? $pixel >> 24 : (int) round(max(0, min(20, $lightness - 230)) * 127 / 20);
+                    imagesetpixel($logo, $x, $y, $alpha << 24);
+                }
+            }
+
+            $path = $this->temporaryPath();
+            if (!imagepng($logo, $path)) throw new \RuntimeException('PDF-Logo konnte nicht gespeichert werden.');
+
+            return 'file://'.$path;
+        } finally {
+            imagedestroy($logo);
+            imagedestroy($original);
+        }
+    }
+
+    private function hasTransparency(GdImage $image): bool
+    {
+        $width = imagesx($image);
+        $height = imagesy($image);
+        for ($y = 0; $y < $height; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                if (imagecolorat($image, $x, $y) >> 24) return true;
+            }
+        }
+
+        return false;
     }
 
     private function localPath(Asset $asset): string
