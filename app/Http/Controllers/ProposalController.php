@@ -34,15 +34,16 @@ class ProposalController extends Controller
             'title' => 'required|string|max:250', 'customer_id' => 'required|exists:customers,id',
             'template_id' => 'nullable|exists:templates,id', 'currency' => 'required|in:EUR,USD,GBP,CHF',
             'expires_at' => 'nullable|date|after:today',
-            'document_type' => ['sometimes', 'required', Rule::in(array_keys(Proposal::DOCUMENT_TYPES))],
+            'document_type' => ['nullable', Rule::in(array_keys(Proposal::DOCUMENT_TYPES))],
         ]);
-        $type = $data['document_type'] ?? Proposal::TYPE_PROPOSAL;
+        $template = isset($data['template_id']) ? Template::findOrFail($data['template_id']) : null;
+        $type = $data['document_type'] ?? $template?->document_type ?? Proposal::TYPE_PROPOSAL;
         $proposal = Proposal::create([
             'title' => $data['title'], 'customer_id' => $data['customer_id'], 'user_id' => $request->user()->id,
             'document_type' => $type,
             'currency' => $data['currency'], 'expires_at' => empty($data['expires_at']) ? null : \Carbon\Carbon::parse($data['expires_at'])->endOfDay(),
             'number' => 'ANG-'.now()->format('ym').'-'.strtoupper(Str::random(6)),
-            'content' => !empty($data['template_id']) ? Template::findOrFail($data['template_id'])->content : DocumentContent::blank(contract: $type === Proposal::TYPE_CONTRACT),
+            'content' => $template?->content ?? DocumentContent::blank(contract: $type === Proposal::TYPE_CONTRACT),
         ]);
         $workflow->event($proposal, 'created', ['name' => $request->user()->name]);
         return redirect()->route('proposals.edit', $proposal);

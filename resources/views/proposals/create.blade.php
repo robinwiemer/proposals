@@ -11,7 +11,14 @@
 <div class="card-pad">
     <div class="form-grid">
         <div class="field"><label for="title">Dokumenttitel</label><input id="title" name="title" value="{{ old('title') }}" placeholder="z. B. Musikproduktion 2026" required maxlength="250"></div>
-        <div class="field"><label for="document-type">Dokumenttyp</label><select id="document-type" name="document_type">@foreach(\App\Models\Proposal::DOCUMENT_TYPES as $value => $label)<option value="{{ $value }}" @selected(old('document_type', \App\Models\Proposal::TYPE_PROPOSAL) === $value)>{{ $label }}</option>@endforeach</select></div>
+        <div class="field">
+            <label for="document-type">Dokumenttyp</label>
+            <select id="document-type" name="document_type" aria-describedby="document-type-help">
+                <option value="">Aus Vorlage übernehmen</option>
+                @foreach(\App\Models\Proposal::DOCUMENT_TYPES as $value => $label)<option value="{{ $value }}" @selected(old('document_type') === $value)>{{ $label }}</option>@endforeach
+            </select>
+            <p class="field-help" id="document-type-help">Bei einem leeren Dokument ist Proposal der Standard.</p>
+        </div>
     </div>
     <div class="form-grid">
         <div class="field"><label for="customer">Kunde</label><select id="customer" name="customer_id" required><option value="">Kunden auswählen</option>@foreach($customers as $customer)<option value="{{ $customer->id }}" @selected(old('customer_id',request('customer'))==$customer->id)>{{ $customer->company }}</option>@endforeach</select><a class="btn-link" style="margin-top:9px;font-size:11px" href="{{ route('customers.create') }}">+ Neuen Kunden anlegen</a></div>
@@ -21,7 +28,7 @@
     <div class="divider"></div><h3 style="margin-bottom:15px">Wählen Sie Ihren Ausgangspunkt</h3>
     <div class="form-grid" style="gap:12px">
         <label class="template-option"><span class="row"><input type="radio" name="template_id" value="" @checked(!old('template_id'))><strong>Leeres Dokument</strong></span></label>
-        @foreach($templates as $template)<label class="template-option"><span class="row"><input type="radio" name="template_id" value="{{ $template->id }}" @checked(old('template_id')==$template->id)><span><strong>{{ $template->name }}</strong><small class="muted" style="display:block">{{ $template->description }}</small></span></span></label>@endforeach
+        @foreach($templates as $template)<label class="template-option"><span class="row"><input type="radio" name="template_id" value="{{ $template->id }}" @checked(old('template_id')==$template->id)><span><strong>{{ $template->name }}</strong><small class="muted" style="display:block">{{ \App\Models\Proposal::DOCUMENT_TYPES[$template->document_type] }}@if($template->description) · {{ $template->description }}@endif</small></span></span></label>@endforeach
     </div>
 </div>
 <div class="form-actions"><button class="btn btn-primary">Dokument gestalten<i data-lucide="arrow-right"></i></button></div>

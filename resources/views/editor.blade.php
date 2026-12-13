@@ -4,7 +4,7 @@
 @php
 $editorConfig = [
     'kind'=>$kind,'content'=>app(\App\Services\DocumentContent::class)->withSharedCover($record->content),'revision'=>$record->revision,
-    'meta'=>$kind==='proposal'?['title'=>$record->title,'document_type'=>$record->document_type,'currency'=>$record->currency,'user_id'=>$record->user_id,'expires_at'=>$record->expires_at?->format('Y-m-d')??'']:['name'=>$record->name,'category'=>$record->category,'description'=>$record->description??''],
+    'meta'=>$kind==='proposal'?['title'=>$record->title,'document_type'=>$record->document_type,'currency'=>$record->currency,'user_id'=>$record->user_id,'expires_at'=>$record->expires_at?->format('Y-m-d')??'']:['name'=>$record->name,'document_type'=>$record->document_type,'category'=>$record->category,'description'=>$record->description??''],
     'saveUrl'=>$kind==='proposal'?route('proposals.update',$record):route('templates.update',$record),
     'backUrl'=>$kind==='proposal'?route('proposals.show',$record):route('templates.index'),
     'previewUrl'=>$kind==='proposal'?route('proposals.preview',$record):route('templates.preview',$record),
@@ -65,7 +65,9 @@ $editorConfig = [
     <div class="notice info small">Platzhalter werden beim Anzeigen eines Angebots durch Kundendaten ersetzt.</div><div class="mono muted">@{{kunde}}<br>@{{kontakt}}<br>@{{angebot}}<br>@{{absender}}</div>
 </div>
 <div x-show="inspector==='document'">
-    <h3>Dokumenteinstellungen</h3><div class="field"><label>Design</label><select :value="content.design||'standard'" @change="content.design=$event.target.value;changed()"><option value="standard">Standard</option><option value="studio">Studio · Gelb & Anthrazit</option></select></div>
+    <h3>Dokumenteinstellungen</h3>
+    <div class="field"><label for="document-type">Dokumenttyp</label><select id="document-type" x-model="meta.document_type" @change="changed()">@foreach(\App\Models\Proposal::DOCUMENT_TYPES as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select></div>
+    <div class="field"><label>Design</label><select :value="content.design||'standard'" @change="content.design=$event.target.value;changed()"><option value="standard">Standard</option><option value="studio">Studio · Gelb & Anthrazit</option></select></div>
     <div class="field">
         <label for="document-font-scale">Schriftgröße · <output for="document-font-scale" x-text="(content.font_scale??100)+' %'"></output></label>
         <input id="document-font-scale" type="range" min="80" max="140" step="5" :value="content.font_scale??100" @input="content.font_scale=Number($event.target.value);changed()" aria-describedby="document-font-scale-help" style="width:100%">
@@ -73,7 +75,6 @@ $editorConfig = [
         <button type="button" class="btn-link" @click="content.font_scale=100;changed()" :disabled="(content.font_scale??100)===100">Auf 100 % zurücksetzen</button>
     </div>
     @if($kind==='proposal')
-    <div class="field"><label for="document-type">Dokumenttyp</label><select id="document-type" x-model="meta.document_type" @change="changed()">@foreach(\App\Models\Proposal::DOCUMENT_TYPES as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select></div>
     <div class="field" x-show="meta.document_type!=='contract'"><label>Währung</label><select x-model="meta.currency" @change="changed()"><option>EUR</option><option>CHF</option><option>USD</option><option>GBP</option></select></div><div class="field"><label>Gültig bis</label><input type="date" x-model="meta.expires_at" @change="changed()"></div><div class="field"><label>Verantwortlich</label><select x-model.number="meta.user_id" @change="changed()">@foreach($users as $user)<option value="{{ $user->id }}">{{ $user->name }}</option>@endforeach</select></div>
     @else
     <div class="field"><label>Kategorie</label><input x-model="meta.category" @input="changed()"></div><div class="field"><label>Beschreibung</label><textarea x-model="meta.description" @input="changed()"></textarea></div>

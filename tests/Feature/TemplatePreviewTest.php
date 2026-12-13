@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Setting, Template, User};
+use App\Models\{Customer, Proposal, Setting, Template, User};
 use App\Services\DocumentContent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -94,6 +94,55 @@ class TemplatePreviewTest extends TestCase
         ])->assertOk();
         $this->get(route('templates.preview', $this->template))->assertOk()->assertSee('Neuer Entwurf für Beispielkunde');
         $this->assertSame('Neuer Entwurf für {{kunde}}', $this->template->fresh()->content['cover']['title']);
+    }
+
+    public function test_contract_type_can_be_selected_when_creating_a_template(): void
+    {
+        $this->actingAs(User::factory()->create(['active' => true]));
+        $this->get(route('templates.index'))->assertOk()->assertSee('id="template-document-type"', false);
+        $this->post(route('templates.store'), [
+            'name' => 'Rahmenvertrag', 'category' => 'Allgemein', 'document_type' => Proposal::TYPE_CONTRACT,
+        ])->assertSessionHasNoErrors();
+
+        $contract = Template::where('name', 'Rahmenvertrag')->firstOrFail();
+        $this->assertTrue($contract->isContract());
+        $this->assertCount(2, $contract->content['sections']);
+        $this->get(route('templates.preview', $contract))->assertOk()->assertSee('Vertrag öffnen')->assertDontSee('Einmalig');
+    }
+
+    public function test_contract_template_type_is_used_in_previews_duplicates_and_new_documents(): void
+    {
+        $this->actingAs(User::factory()->create(['active' => true]));
+        $payload = ['revision' => 1, 'name' => $this->template->name, 'category' => $this->template->category, 'content' => $this->template->content];
+        $editRoute = route('templates.update', $this->template);
+        $this->putJson($editRoute, [...$payload, 'document_type' => 'unknown'])->assertUnprocessable();
+        $this->putJson($editRoute, [...$payload, 'document_type' => Proposal::TYPE_CONTRACT])->assertOk()->assertJsonPath('revision', 2);
+        $this->template->refresh();
+
+        $editor = $this->get(route('templates.edit', $this->template))->assertOk();
+        $this->assertSame(Proposal::TYPE_CONTRACT, $this->config($editor->getContent(), 'editor-config')['meta']['document_type']);
+        $preview = $this->get(route('templates.preview', $this->template))->assertOk()
+            ->assertSee('Vertrag öffnen')->assertDontSee('Grundleistung')->assertDontSee('Einmalig');
+        $previewConfig = $this->config($preview->getContent(), 'document-config');
+        $this->assertFalse($previewConfig['interactive']);
+        $this->assertSame([], $previewConfig['totals']['periods']);
+        $this->postJson(route('templates.preview-price', $this->template), ['selection' => []])->assertConflict();
+
+        $this->post(route('templates.duplicate', $this->template))->assertRedirect();
+        $copy = Template::whereKeyNot($this->template->id)->sole();
+        $this->assertTrue($copy->isContract());
+        $customer = Customer::create(['company' => 'Beispielstudio']);
+        $document = ['customer_id' => $customer->id, 'template_id' => $this->template->id, 'currency' => 'EUR'];
+        $this->post(route('proposals.store'), [...$document, 'title' => 'Rahmenvertrag', 'document_type' => ''])->assertSessionHasNoErrors();
+        $contract = Proposal::where('title', 'Rahmenvertrag')->firstOrFail();
+        $this->assertTrue($contract->isContract());
+        $this->assertSame($this->template->content, $contract->content);
+        $this->post(route('proposals.store'), [...$document, 'title' => 'Projektangebot', 'document_type' => Proposal::TYPE_PROPOSAL])->assertSessionHasNoErrors();
+        $this->assertFalse(Proposal::where('title', 'Projektangebot')->firstOrFail()->isContract());
+
+        $this->putJson($editRoute, [...$payload, 'revision' => 2, 'document_type' => Proposal::TYPE_PROPOSAL])->assertOk();
+        $this->assertTrue($contract->fresh()->isContract());
+        $this->get(route('templates.preview', $this->template))->assertOk()->assertSee('Grundleistung');
     }
 
     private function config(string $html, string $id): array

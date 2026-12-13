@@ -35,19 +35,26 @@ class DocumentRenderer
     public function templateData(Template $template): array
     {
         $brand = Setting::current();
+        $isContract = $template->isContract();
+        $content = $isContract ? DocumentContent::withoutPricing($template->content) : $template->content;
         $customer = ['company' => 'Beispielkunde', 'address' => "Musterstraße 1\n12345 Musterstadt"];
         $snapshot = [
             'title' => $template->name, 'number' => 'VORLAGEN-VORSCHAU', 'currency' => $brand['currency'],
             'customer' => $customer, 'brand' => $brand, 'owner' => $brand['sender_name'], 'expires_at' => null,
-            'content' => app(DocumentContent::class)->merge($template->content, [
+            'document_type' => $template->document_type,
+            'content' => app(DocumentContent::class)->merge($content, [
                 '{{kunde}}' => $customer['company'], '{{kontakt}}' => 'Alex Beispiel',
                 '{{angebot}}' => $template->name, '{{absender}}' => $brand['sender_name'] ?: $brand['company'],
             ]),
         ];
+        $totals = app(Pricing::class)->calculate($snapshot['content']);
+        if ($isContract) {
+            $totals['periods'] = [];
+        }
         return [
             'template' => $template, 'proposal' => null, 'recipient' => null, 'snapshot' => $snapshot,
-            'signature' => null, 'totals' => app(Pricing::class)->calculate($snapshot['content']),
-            'images' => $this->images($snapshot), 'pdf' => false, 'isPublished' => false, 'isContract' => false,
+            'signature' => null, 'totals' => $totals,
+            'images' => $this->images($snapshot), 'pdf' => false, 'isPublished' => false, 'isContract' => $isContract,
             'continuousScroll' => (bool) $brand['continuous_scroll'],
             'menuStyles' => Setting::menuStyles($brand),
             'menuLogo' => $this->menuLogo($brand),
