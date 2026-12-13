@@ -9,10 +9,11 @@ class DocumentRenderer
     {
         $snapshot = ($published || $recipient || $proposal->status === 'accepted') && $proposal->publishedVersion
             ? $proposal->publishedVersion->snapshot : app(ProposalWorkflow::class)->snapshot($proposal);
+        $isContract = Proposal::snapshotIsContract($snapshot);
         $signature = $proposal->signature;
-        $selection = $signature?->selections ?? (($published || $recipient) ? $proposal->selections : null) ?? [];
+        $selection = $isContract ? [] : ($signature?->selections ?? (($published || $recipient) ? $proposal->selections : null) ?? []);
         $totals = app(Pricing::class)->calculate($snapshot['content'], $selection);
-        if ($signature) $totals['periods'] = $signature->totals;
+        $totals['periods'] = $isContract ? [] : ($signature?->totals ?? $totals['periods']);
         $pdfImages = $pdf ? new PdfImages : null;
         try {
             $images = $this->images($snapshot, $recipient, $pdfImages);
@@ -25,7 +26,7 @@ class DocumentRenderer
             $coverAssetId = app(DocumentContent::class)->coverAssetId($snapshot['content']);
             $legacyPdfCover = $pdf && app(DocumentContent::class)->isLegacyStudioCover($coverAssetId);
             $pdfCoverStyle = $pdf ? $this->pdfCoverStyle($images[$coverAssetId ?? ''] ?? null) : '';
-            return compact('proposal', 'recipient', 'snapshot', 'signature', 'totals', 'images', 'pdf', 'pdfImages', 'isPublished', 'continuousScroll', 'menuStyles', 'menuLogo', 'coverAssetId', 'legacyPdfCover', 'pdfCoverStyle');
+            return compact('proposal', 'recipient', 'snapshot', 'signature', 'totals', 'images', 'pdf', 'pdfImages', 'isPublished', 'isContract', 'continuousScroll', 'menuStyles', 'menuLogo', 'coverAssetId', 'legacyPdfCover', 'pdfCoverStyle');
         } catch (\Throwable $exception) {
             $pdfImages?->cleanup();
             throw $exception;
@@ -46,7 +47,7 @@ class DocumentRenderer
         return [
             'template' => $template, 'proposal' => null, 'recipient' => null, 'snapshot' => $snapshot,
             'signature' => null, 'totals' => app(Pricing::class)->calculate($snapshot['content']),
-            'images' => $this->images($snapshot), 'pdf' => false, 'isPublished' => false,
+            'images' => $this->images($snapshot), 'pdf' => false, 'isPublished' => false, 'isContract' => false,
             'continuousScroll' => (bool) $brand['continuous_scroll'],
             'menuStyles' => Setting::menuStyles($brand),
             'menuLogo' => $this->menuLogo($brand),

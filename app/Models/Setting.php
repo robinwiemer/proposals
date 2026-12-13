@@ -3,6 +3,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 class Setting extends Model
 {
+    public const CONTRACT_EMAIL_MESSAGE = "Guten Tag {{kontakt}}!\n\nHier finden Sie Ihren Vertrag für {{angebot}}.\n\nFreundliche Grüße\n{{absender}}";
+
     public const MENU_FONTS = [
         'Inter' => 'Inter,system-ui,sans-serif',
         'Roboto' => 'Roboto,Arial,sans-serif',
@@ -18,7 +20,7 @@ class Setting extends Model
             'font' => 'Inter', 'currency' => 'EUR', 'tax_rate' => '19.00',
             'sender_name' => 'Dein Unternehmen', 'sender_email' => '',
             'email_subject' => 'Ihr Angebot: {{angebot}}',
-            'email_message' => "Hallo {{kontakt}},\n\nvielen Dank für das gute Gespräch. Hier finden Sie unser Angebot für {{kunde}}.\n\nWir freuen uns auf die Zusammenarbeit!\n{{absender}}",
+            'email_message' => "Guten Tag {{kontakt}}!\n\nHier finden Sie Ihr Angebot für {{angebot}}.\n\nFreundliche Grüße\n{{absender}}",
             'pdf_enabled' => true, 'continuous_scroll' => false,
             'menu_logo' => null, 'menu_font' => 'Inter', 'menu_background' => '#ffffff', 'menu_text_color' => '#7b858f',
             'menu_active_background' => '#eff5f0', 'menu_active_text_color' => '#167c67',
@@ -26,7 +28,14 @@ class Setting extends Model
     }
     public static function current(): array
     {
-        return array_replace(self::defaults(), static::query()->first()?->data ?? []);
+        $defaults = self::defaults();
+        $settings = array_replace($defaults, static::query()->first()?->data ?? []);
+        $settings['email_message'] = self::useDocumentTitleInMail($settings['email_message'] ?? $defaults['email_message']);
+        return $settings;
+    }
+    public static function useDocumentTitleInMail(string $message): string
+    {
+        return preg_replace('/(\b(?:Angebot|Vertrag)\h+für\h+)\{\{kunde\}\}/iu', '$1{{angebot}}', $message) ?? $message;
     }
     public static function menuStyles(array $settings): array
     {

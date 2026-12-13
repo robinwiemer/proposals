@@ -2,7 +2,7 @@
 namespace Tests\Feature;
 
 use App\Models\{User, Customer, Proposal, Template, Setting, Asset, Invitation, Product, Signature};
-use App\Services\{DocumentContent, Pricing, ProposalWorkflow, DocumentRenderer};
+use App\Services\{DocumentContent, DocumentHash, Pricing, ProposalWorkflow, DocumentRenderer};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\{Mail, Storage, Queue};
 use Illuminate\Support\Str;
@@ -99,7 +99,8 @@ class ProposalWorkflowTest extends TestCase
         $data = app(DocumentRenderer::class)->data($this->proposal->fresh(), $recipient, true);
         $this->assertSame(631, Pricing::tableTotals($extra, $data['totals'])['once']['gross']);
         $html = view('pdf.document', $data)->render();
-        $this->assertSame(3, substr_count($html, 'aria-label="Summen dieser Preistabelle"'));
+        $this->assertSame(2, substr_count($html, 'aria-label="Summen dieser Preistabelle"'));
+        $this->assertStringContainsString('Einmalig · brutto', $html);
         $this->assertStringContainsString('6,31 €', $html);
 
         $directory = storage_path('app/test-fixtures');
@@ -167,6 +168,113 @@ class ProposalWorkflowTest extends TestCase
         $this->postJson(route('public.accept',$recipient->token),$this->acceptance($old->id))->assertConflict();
         $this->assertDatabaseCount('signatures',0);
     }
+
+    public function test_signed_legacy_pdf_hides_zero_totals_without_changing_the_signed_record(): void
+    {
+        $this->proposal->update(['title' => 'Rahmenvertrag', 'content' => DocumentContent::blank()]);
+        $snapshot = $this->workflow->snapshot($this->proposal);
+        unset($snapshot['document_type']);
+        $version = $this->proposal->versions()->create([
+            'number' => 1, 'snapshot' => $snapshot, 'hash' => DocumentHash::make($snapshot), 'created_at' => now(),
+        ]);
+        $this->proposal->update(['published_version_id' => $version->id, 'published_revision' => 1, 'status' => 'open']);
+        $recipient = $this->workflow->recipient($this->proposal, ['name' => 'Anna Kunde', 'email' => 'anna@example.test', 'is_signer' => true]);
+        $this->postJson(route('public.accept', $recipient->token), $this->acceptance($version->id))->assertOk();
+        $this->proposal->refresh();
+        $version->refresh();
+        $signature = $this->proposal->signature;
+        $this->assertSame(0, $signature->totals['once']['gross']);
+
+        $html = view('pdf.document', app(DocumentRenderer::class)->data($this->proposal, $recipient))->render();
+        $this->assertStringNotContainsString('0,00 €', $html);
+        $this->assertStringNotContainsString('class="totals', $html);
+        $this->assertStringContainsString($signature->document_hash, $html);
+        $this->assertStringContainsString($signature->evidence_hash, $html);
+        $this->get(route('public.pdf', $recipient->token))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertSame($version->getRawOriginal(), $version->fresh()->getRawOriginal());
+        $this->assertSame($signature->getRawOriginal(), $signature->fresh()->getRawOriginal());
+        $this->assertDatabaseCount('signatures', 1);
+    }
+
+    public function test_contract_hides_pricing_in_preview_and_signed_document(): void
+    {
+        [$old, $recipient] = $this->publish();
+        $content = $this->content();
+        $content['sections'][2]['blocks'][0]['title'] = 'Lass uns deine Musik zum Leben erwecken.';
+        $this->actingAs($this->admin)->putJson(route('proposals.update', $this->proposal), [
+            'revision' => 1, 'content' => $content, 'document_type' => 'contract',
+            'title' => 'Musikproduktion', 'currency' => 'EUR', 'user_id' => $this->admin->id,
+        ])->assertOk()->assertJsonPath('revision', 2);
+
+        $this->get(route('proposals.preview', $this->proposal))->assertOk()
+            ->assertSee('Lass uns deine Musik zum Leben erwecken.')
+            ->assertSee('Vertrag öffnen')->assertDontSee('Ihre gewählten Leistungen insgesamt')->assertDontSee('Einmalig');
+        $this->get($recipient->link())->assertOk()->assertSee('Ihre gewählten Leistungen insgesamt');
+        $this->assertSame($old->hash, $old->fresh()->hash);
+
+        $contract = $this->workflow->publish($this->proposal->fresh(), 2);
+        $this->assertSame('contract', $contract->snapshot['document_type']);
+        $this->assertCount(2, $contract->snapshot['content']['sections']);
+        $this->assertCount(3, $this->proposal->fresh()->content['sections']);
+        $this->get(route('proposals.show', $this->proposal))->assertOk()->assertDontSee('Angebotswert');
+
+        auth()->logout();
+        $this->get($recipient->link())->assertOk()->assertSee(ProposalWorkflow::CONTRACT_CONSENT)->assertDontSee('Einmalig');
+        $this->postJson(route('public.select', $recipient->token), ['version' => $contract->id, 'selection' => []])->assertConflict();
+        $this->postJson(route('public.accept', $recipient->token), $this->acceptance($contract->id))->assertOk();
+        $signature = $this->proposal->fresh()->signature;
+        $this->assertSame(ProposalWorkflow::CONTRACT_CONSENT, $signature->consent);
+        $this->assertSame([], $signature->totals);
+        $html = view('pdf.document', app(DocumentRenderer::class)->data($this->proposal->fresh(), $recipient))->render();
+        $this->assertStringContainsString('Elektronisch unterzeichnet', $html);
+        $this->assertStringNotContainsString('Einmalig', $html);
+    }
+    public function test_contract_value_stays_internal_and_contributes_to_dashboard_totals(): void
+    {
+        $contract = Proposal::create([
+            'customer_id' => $this->proposal->customer_id, 'user_id' => $this->admin->id,
+            'title' => 'Vertrag zur Musikproduktion', 'number' => 'VER-TEST', 'currency' => 'USD',
+            'document_type' => Proposal::TYPE_CONTRACT, 'content' => DocumentContent::blank(contract: true),
+        ]);
+        $valueRoute = route('proposals.contract-value', $contract);
+        $this->patch($valueRoute, ['contract_value' => '9.876,54'])->assertRedirect(route('login'));
+        $this->actingAs($this->admin)->patch(route('proposals.contract-value', $this->proposal), ['contract_value' => '25'])->assertConflict();
+        $this->patchJson($valueRoute, ['contract_value' => '27,123'])->assertUnprocessable();
+        $this->patch($valueRoute, ['contract_value' => '9.876,54'])->assertRedirect(route('proposals.show', $contract));
+
+        $contract->refresh();
+        $this->assertSame(987654, $contract->contract_value_eur_cents);
+        $this->assertSame(1, $contract->revision);
+        $this->assertArrayNotHasKey('contract_value_eur_cents', $contract->toArray());
+        $this->get(route('proposals.show', $contract))->assertOk()->assertSee('Einmaliger Wert in EUR')->assertSee('9.876,54');
+        $this->get(route('proposals.index'))->assertOk()->assertDontSee('9.876,54');
+        $this->get(route('proposals.edit', $contract))->assertOk()->assertDontSee('9.876,54');
+        $this->get(route('proposals.preview', $contract))->assertOk()->assertDontSee('9.876,54');
+
+        $this->workflow->publish($this->proposal, 1);
+        $this->get(route('dashboard'))->assertViewHas('stats', fn ($stats) => $stats['pipeline'] === 11900 && $stats['won'] === 0);
+        $version = $this->workflow->publish($contract, 1);
+        $this->assertArrayNotHasKey('contract_value_eur_cents', $version->snapshot);
+        $recipient = $this->workflow->recipient($contract, ['name' => 'Anna Kunde', 'email' => 'anna@example.test', 'is_signer' => true]);
+        $this->get(route('dashboard'))->assertViewHas('stats', fn ($stats) => $stats['pipeline'] === 999554 && $stats['won'] === 0);
+
+        auth()->logout();
+        $this->get($recipient->link())->assertOk()->assertDontSee('9.876,54');
+        $this->postJson(route('public.accept', $recipient->token), $this->acceptance($version->id))->assertOk();
+        $contract->refresh();
+        $this->assertSame([], $contract->signature->totals);
+        $html = view('pdf.document', app(DocumentRenderer::class)->data($contract, $recipient))->render();
+        $this->assertStringNotContainsString('9.876,54', $html);
+
+        $this->actingAs($this->admin)->get(route('dashboard'))
+            ->assertViewHas('stats', fn ($stats) => $stats['pipeline'] === 11900 && $stats['won'] === 987654);
+        $this->patch($valueRoute, ['contract_value' => ''])->assertRedirect(route('proposals.show', $contract));
+        $this->assertNull($contract->fresh()->contract_value_eur_cents);
+        $this->assertSame($version->hash, $version->fresh()->hash);
+        $this->get(route('dashboard'))->assertViewHas('stats', fn ($stats) => $stats['won'] === 0);
+    }
+
     public function test_reader_can_view_but_cannot_select_or_sign(): void
     {
         [$version,$reader]=$this->publish(false);
@@ -241,16 +349,57 @@ class ProposalWorkflowTest extends TestCase
     }
     public function test_local_delivery_is_marked_as_test_and_transport_failure_is_recorded(): void
     {
-        Mail::fake();config(['mail.default'=>'log']);
-        [$version,$recipient]=$this->publish();
-        $delivery=$this->proposal->deliveries()->create(['recipient_id'=>$recipient->id,'subject'=>'Angebot','message'=>'Hallo {{kontakt}}']);
-        (new \App\Jobs\SendProposal($delivery->id))->handle($this->workflow);
-        $this->assertSame('logged',$delivery->fresh()->status);
+        Queue::fake();
+        [, $recipient] = $this->publish();
+        $route = route('proposals.send', $this->proposal);
+        $message = ['recipient_id' => $recipient->id, 'subject' => 'Angebot', 'message' => 'Hallo {{kontakt}}'];
+        $this->actingAs($this->admin)->post($route, $message)->assertSessionHas('success');
+        $this->assertSame('logged',$this->proposal->deliveries()->firstOrFail()->status);
         $this->assertSame(1,$this->proposal->events()->where('type','logged')->count());
         Mail::shouldReceive('send')->andThrow(new \RuntimeException('transport failed'));
-        $failed=$this->proposal->deliveries()->create(['recipient_id'=>$recipient->id,'subject'=>'Angebot','message'=>'Hallo']);
-        try{(new \App\Jobs\SendProposal($failed->id))->handle($this->workflow);}catch(\RuntimeException){}
-        $this->assertSame('failed',$failed->fresh()->status);
+        $this->post($route, $message)->assertSessionHasErrors('mail');
+        $this->assertSame('failed',$this->proposal->deliveries()->latest('id')->firstOrFail()->status);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_sent_mail_embeds_the_current_logo_and_logs_its_send_time(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 13)->setTime(16, 42));
+        [, $recipient] = $this->publish();
+
+        Storage::fake('s3');
+        $file = \Illuminate\Http\UploadedFile::fake()->image('logo.png', 500, 500);
+        $contents = file_get_contents($file->getRealPath());
+        $asset = Asset::create([
+            'user_id' => $this->admin->id, 'disk' => 'private', 'path' => 'assets/logo.png',
+            'name' => 'logo.png', 'mime' => 'image/png', 'size' => strlen($contents),
+        ]);
+        Storage::disk('s3')->put($asset->path, $contents);
+        $legacyMessage = 'Hier finden Sie unser Angebot für {{kunde}}.';
+        Setting::create(['data' => ['company' => 'Beispielstudio', 'logo' => $asset->id, 'email_message' => $legacyMessage]]);
+        config(['mail.default' => 'test_delivery', 'mail.mailers.test_delivery' => ['transport' => 'array']]);
+
+        $this->actingAs($this->admin)->get(route('proposals.show', $this->proposal))
+            ->assertOk()->assertSee('Hier finden Sie unser Angebot für {{angebot}}.');
+        $this->post(route('proposals.send', $this->proposal), [
+            'recipient_id' => $recipient->id, 'subject' => 'Ihr Angebot', 'message' => $legacyMessage,
+        ])->assertSessionHas('success', 'Die E-Mail wurde versendet.');
+
+        $mail = Mail::mailer('test_delivery')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
+        $this->assertStringContainsString('Hier finden Sie unser Angebot für Ein gutes Projekt.', $mail->getHtmlBody());
+        $this->assertStringContainsString('Hier finden Sie unser Angebot für Ein gutes Projekt.', $mail->getTextBody());
+        $this->assertStringContainsString($recipient->link(), $mail->getTextBody());
+        $this->assertStringNotContainsString('Test &amp; Partner', $mail->getHtmlBody());
+        [$logo] = $mail->getAttachments();
+        $this->assertSame('inline', $logo->getDisposition());
+        $this->assertSame($contents, $logo->getBody());
+        $this->assertStringContainsString('cid:'.$logo->getContentId(), $mail->getHtmlBody());
+
+        $delivery = $this->proposal->deliveries()->sole();
+        $this->assertSame('sent', $delivery->status);
+        $this->assertTrue($delivery->sent_at->equalTo(now()));
+        $this->get(route('proposals.show', $this->proposal))->assertOk()
+            ->assertSee('Versendet')->assertSee('13.12.2026 · 16:42 Uhr')->assertDontSee('An Mailtransport übergeben');
     }
     public function test_no_public_registration_and_admin_pages_are_protected(): void
     {
@@ -331,8 +480,8 @@ class ProposalWorkflowTest extends TestCase
         $this->post(route('proposals.recipient',$proposal),['name'=>'Lisa Test','email'=>'lisa@example.test','is_signer'=>true])->assertSessionHasNoErrors();
         $recipient=$proposal->recipients()->firstOrFail();
         $this->post(route('proposals.send',$proposal),['recipient_id'=>$recipient->id,'subject'=>'Ihr Angebot','message'=>'Hallo {{kontakt}}'])->assertSessionHasNoErrors();
-        Queue::assertPushed(\App\Jobs\SendProposal::class);
-        $this->assertSame('queued',$proposal->deliveries()->first()->status);
+        Queue::assertNothingPushed();
+        $this->assertSame('logged',$proposal->deliveries()->first()->status);
         auth()->logout();
         $image=imagecreatetruecolor(1000,360);
         imagefill($image,0,0,imagecolorallocate($image,255,255,255));

@@ -11,11 +11,19 @@ class DashboardController extends Controller
         $all = Proposal::whereNull('archived_at')->with(['publishedVersion', 'signature'])->get();
         $open = $all->filter(fn ($p) => $p->status === 'open' && !$p->isExpired());
         $accepted = $all->where('status', 'accepted');
-        $value = fn ($p) => $pricing->calculate($p->publishedVersion?->snapshot['content'] ?? $p->content, $p->signature?->selections ?? $p->selections ?? [])['periods']['once']['gross'];
+        $valueInEurCents = function (Proposal $proposal) use ($pricing): int {
+            if ($proposal->displaysContract()) {
+                return $proposal->contract_value_eur_cents ?? 0;
+            }
+            if ($proposal->display_currency !== 'EUR') {
+                return 0;
+            }
+            return $pricing->calculate($proposal->publishedVersion?->snapshot['content'] ?? $proposal->content, $proposal->signature?->selections ?? $proposal->selections ?? [])['periods']['once']['gross'];
+        };
         $stats = [
             'open' => $open->count(), 'accepted' => $accepted->count(),
-            'pipeline' => $open->filter(fn ($p) => $p->display_currency === 'EUR')->sum($value),
-            'won' => $accepted->filter(fn ($p) => $p->display_currency === 'EUR')->sum($value),
+            'pipeline' => $open->sum($valueInEurCents),
+            'won' => $accepted->sum($valueInEurCents),
             'rate' => $all->whereIn('status', ['accepted', 'declined'])->count() ? round($accepted->count() / $all->whereIn('status', ['accepted', 'declined'])->count() * 100) : 0,
             'drafts' => $all->where('status', 'draft')->count(),
         ];

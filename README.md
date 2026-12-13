@@ -9,7 +9,7 @@ cd /Users/robinwiemer/Sites/apps/proposals
 bin/proposals dev
 ```
 
-Das startet die Versandwarteschlange und den Scheduler. Mit `Ctrl+C` werden beide Prozesse beendet. Die Oberfläche nutzt die bereits gebauten Dateien in `public/build`; dafür muss kein Vite-Server laufen. Für Änderungen an CSS und JavaScript: `bin/proposals dev --assets`.
+Das startet den Scheduler. Mit `Ctrl+C` wird er beendet. Die Oberfläche nutzt die bereits gebauten Dateien in `public/build`; dafür muss kein Vite-Server laufen. Für Änderungen an CSS und JavaScript: `bin/proposals dev --assets`.
 
 MAMP-Host: `proposals`, Port `8888`, PHP `8.2`, Document Root `/Users/robinwiemer/Sites/apps/proposals/public`. Nur `public` darf als Webverzeichnis freigegeben sein. MAMP-Änderungen mit „Speichern“ übernehmen. Auf diesem Mac sind Apache und MySQL erforderlich. Die Anwendung verwendet die eigene MySQL-Datenbank `proposals` und den ausschließlich dafür berechtigten Benutzer `proposals_app`. Die Verbindung erfolgt über `/Applications/MAMP/tmp/mysql/mysql.sock`, da MAMPs MySQL-TCP-Zugang deaktiviert ist. Die Zugangsdaten stehen nur in `.env`. Die lokale Node-Version in `.tools` ist optional und wird von `bin/proposals` automatisch verwendet; andernfalls muss Node 22.12+ oder 24 installiert sein.
 
@@ -56,6 +56,8 @@ Für eine neue Installation nach Anlage eines Administrators: `bin/proposals art
 
 ## Dokumentstände und Preise
 
+Der Dokumenttyp lässt sich beim Anlegen und im Editor unter **Dokument** wählen. Bei Verträgen entfallen Angebotswert, Preistabellen und Preissummen im Unterschriftsbereich, in der Kundenansicht und im PDF. Änderungen am Typ werden mit dem nächsten veröffentlichten Stand sichtbar.
+
 - Unter **Einstellungen → Menü im Proposal** können ein eigenes Menülogo hochgeladen sowie Menüschrift, Hintergrund, Textfarbe und die beiden Farben für aktive Menüpunkte angepasst werden. Das Menülogo ist unabhängig vom Unternehmens- und Titelblattlogo; es kann ersetzt oder entfernt werden. Ohne Menülogo erscheint der Firmenname. Die Farbfelder unterstützen Farbwähler und Hex-Eingabe; die Menüvorschau zeigt Logo und Gestaltung direkt. Gespeicherte Anpassungen gelten beim nächsten Laden für alle Kundenlinks und Vorschauen. Titelblatt, PDF und gespeicherte Dokumentstände behalten ihre bisherigen Logos.
 - Unter **Einstellungen → Navigation im Angebot** lässt sich **Durchscrollen zwischen Abschnitten erlauben** ein- und ausschalten. Nach dem Vollbild-Einstieg zeigt die Kundenansicht standardmäßig den im Menü gewählten Abschnitt; innerhalb langer Abschnitte bleibt Scrollen möglich. Bei aktiviertem Durchscrollen sind alle Inhaltsabschnitte gemeinsam sichtbar. Die Einstellung gilt beim nächsten Laden auch für bestehende Kundenlinks und Vorschauen. Veröffentlichte Inhalte, Unterschriften und vollständige PDF-Exporte bleiben unverändert.
 - Automatisches Speichern nutzt eine Versionsnummer. Bei einer parallelen Änderung wird der Speichervorgang mit einem sichtbaren Konflikt gestoppt; ein Neuladen erfolgt nur nach ausdrücklicher Bestätigung im Editor.
@@ -70,11 +72,11 @@ Anfragebegrenzungen für Kundenlinks zählen getrennt: Seiten, Tracking und Prei
 
 Das Menülogo wird bereits beim Öffnen des Dokuments geladen. Seine geschützte Adresse löst das jeweils aktuelle Menülogo auf, sodass auch eine bereits geöffnete Seite nach einem Logowechsel keine veraltete Bildadresse verwendet. Dokumentbilder verwenden relative Adressen auf derselben Domain; eine interne HTTP-Adresse hinter einem HTTPS-Proxy führt dadurch nicht zu blockierten Bildern. Hochgeladene Logos behalten in Editor, Vorschau, Kundenansicht und PDF ihre Originalfarben, auch auf dem Studio-Titelbild.
 
-## E-Mails und Queue
+## E-Mails
 
 Standardmäßig ist `MAIL_MAILER=log` gesetzt. **Testversand** bedeutet, dass die E-Mail ausschließlich nach `storage/logs/laravel.log` geschrieben wird. Das gilt auch für Einladungen und Passwortzurücksetzungen. Einladungslinks werden zusätzlich direkt in der Teamansicht bereitgestellt.
 
-Status: **In Warteschlange → Wird versendet → Lokal protokolliert** beziehungsweise **An Mailtransport übergeben** oder **Fehlgeschlagen**. Eine erfolgreiche SMTP-Übergabe bestätigt keine Zustellung ins Postfach. Versandfehler werden mit begrenzten Wiederholungen behandelt. Erneutes Versenden legt einen neuen Versandauftrag an. Widerrufene, archivierte oder abgelaufene Links werden nicht versendet.
+Die Anwendung verschickt E-Mails direkt beim Absenden des Formulars und zeigt das Ergebnis sofort an. Eine erfolgreiche SMTP-Übergabe bestätigt noch keine Zustellung ins Postfach. Ein fehlgeschlagener Versuch kann aus den Dokumentdetails erneut gestartet werden. Alte Queue-Aufträge werden nicht automatisch nachgesendet. Widerrufene, archivierte oder abgelaufene Links werden nicht versendet.
 
 Für echten Versand in `.env` beispielsweise:
 
@@ -89,18 +91,9 @@ MAIL_FROM_ADDRESS=angebote@deine-firma.de
 MAIL_FROM_NAME="Deine Firma"
 ```
 
-TLS, Port und Zugangsdaten richten sich nach dem Anbieter (für implizites TLS z. B. `MAIL_SCHEME=smtps`, Port 465). Danach `bin/proposals artisan config:clear` ausführen und den Queue-Prozess neu starten. Absender und Antwortadresse in den Firmeneinstellungen passend setzen.
+TLS, Port und Zugangsdaten richten sich nach dem Anbieter (für implizites TLS z. B. `MAIL_SCHEME=smtps`, Port 465). Danach `bin/proposals artisan config:clear` ausführen. Absender und Antwortadresse in den Firmeneinstellungen passend setzen.
 
-Entwicklungsbefehle einzeln:
-
-```bash
-bin/proposals artisan queue:work --sleep=1 --tries=3 --timeout=60
-bin/proposals artisan schedule:work
-bin/proposals artisan queue:failed
-bin/proposals artisan queue:retry all
-```
-
-Für einen späteren Serverbetrieb Queue als überwachten Dienst und Scheduler per Cron (`* * * * * php /pfad/artisan schedule:run`) einrichten. Die lokale Adresse `proposals:8888` ist für externe Empfänger nicht erreichbar. Für externe Nutzung sind eine erreichbare HTTPS-Adresse und ein entsprechend gesetztes `APP_URL` erforderlich.
+Für den lokalen Scheduler kann `bin/proposals artisan schedule:work` einzeln gestartet werden. Im Serverbetrieb lässt sich der Scheduler per Cron (`* * * * * php /pfad/artisan schedule:run`) ausführen. Die lokale Adresse `proposals:8888` ist für externe Empfänger nicht erreichbar. Für externe Nutzung sind eine erreichbare HTTPS-Adresse und ein entsprechend gesetztes `APP_URL` erforderlich.
 
 ## Privater S3-Speicher
 
@@ -127,7 +120,6 @@ Beim Deployment nach Übernahme der Konfiguration:
 composer install --no-dev --optimize-autoloader
 php artisan migrate --force
 php artisan config:cache
-php artisan queue:restart
 ```
 
 Bestehende lokale Bilder werden nicht automatisch hochgeladen. Auf dem System, das die Quelldateien und die zugehörige Datenbank besitzt, lässt sich der Wechsel vorbereiten und anschließend ausführen:

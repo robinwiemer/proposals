@@ -24,6 +24,7 @@ Route::prefix('/p/{token}')->middleware('private.response')->name('public.')->gr
 Route::middleware(['auth', 'active', 'private.response'])->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::resource('angebote', ProposalController::class)->parameters(['angebote' => 'proposal'])->names('proposals');
+    Route::patch('/angebote/{proposal}/vertragswert', [ProposalController::class, 'updateContractValue'])->name('proposals.contract-value');
     Route::post('/angebote/{proposal}/veroeffentlichen', [ProposalController::class, 'publish'])->name('proposals.publish');
     Route::post('/angebote/{proposal}/empfaenger', [ProposalController::class, 'recipient'])->name('proposals.recipient');
     Route::delete('/angebote/{proposal}/empfaenger/{recipient}', [ProposalController::class, 'revoke'])->name('proposals.revoke');

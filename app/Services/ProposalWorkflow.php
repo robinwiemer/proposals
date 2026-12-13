@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 class ProposalWorkflow
 {
     public const CONSENT = 'Ich habe das Angebot einschließlich der ausgewählten Leistungen und Preise gelesen und nehme es verbindlich an.';
+    public const CONTRACT_CONSENT = 'Ich habe den Vertrag gelesen und stimme seinen Bedingungen verbindlich zu.';
 
     public function __construct(private DocumentContent $documents, private Pricing $pricing) {}
 
@@ -31,10 +32,12 @@ class ProposalWorkflow
         $proposal->load('customer.contacts', 'owner');
         $brand = Setting::current();
         $variables = ['{{kunde}}' => $proposal->customer->company, '{{kontakt}}' => $proposal->customer->contacts->first()?->name ?? $proposal->customer->company, '{{angebot}}' => $proposal->title, '{{absender}}' => $brand['sender_name'] ?: $brand['company']];
+        $content = $proposal->isContract() ? DocumentContent::withoutPricing($proposal->content) : $proposal->content;
         return [
             'title' => $proposal->title, 'number' => $proposal->number, 'currency' => $proposal->currency,
+            'document_type' => $proposal->document_type,
             'customer' => $proposal->customer->only(['company', 'address']), 'brand' => $brand,
-            'owner' => $proposal->owner->name, 'content' => $this->documents->merge($proposal->content, $variables),
+            'owner' => $proposal->owner->name, 'content' => $this->documents->merge($content, $variables),
             'expires_at' => $proposal->expires_at?->toIso8601String(),
         ];
     }
@@ -91,7 +94,9 @@ class ProposalWorkflow
             $proposal = Proposal::lockForUpdate()->findOrFail($recipient->proposal_id);
             $recipient = Recipient::findOrFail($recipient->id);
             $this->assertAction($proposal, $recipient, $version);
-            $calculated = $this->pricing->calculate($proposal->publishedVersion->snapshot['content'], $selection);
+            $snapshot = $proposal->publishedVersion->snapshot;
+            abort_if(Proposal::snapshotIsContract($snapshot), 409, 'Für diesen Vertrag gibt es keine Preisauswahl.');
+            $calculated = $this->pricing->calculate($snapshot['content'], $selection);
             $proposal->update(['selections' => $calculated['selection']]);
             return $calculated;
         }, 5);
@@ -107,14 +112,17 @@ class ProposalWorkflow
             }
             $this->assertAction($proposal, $recipient, $version);
             $published = $proposal->publishedVersion;
+            $isContract = Proposal::snapshotIsContract($published->snapshot);
             $calculated = $this->pricing->calculate($published->snapshot['content'], $selection, true);
+            $totals = $isContract ? [] : $calculated['periods'];
+            $consent = $isContract ? self::CONTRACT_CONSENT : self::CONSENT;
             $signedAt = now();
-            $evidence = ['version_hash' => $published->hash, 'selection' => $calculated['selection'], 'totals' => $calculated['periods'], 'name' => $signature['name'], 'email' => $recipient->email, 'consent' => self::CONSENT, 'signed_at' => $signedAt->toIso8601String(), 'method' => $signature['method'], 'drawing_hash' => hash('sha256', $signature['drawing'] ?? '')];
+            $evidence = ['version_hash' => $published->hash, 'selection' => $calculated['selection'], 'totals' => $totals, 'name' => $signature['name'], 'email' => $recipient->email, 'consent' => $consent, 'signed_at' => $signedAt->toIso8601String(), 'method' => $signature['method'], 'drawing_hash' => hash('sha256', $signature['drawing'] ?? '')];
             $signed = Signature::create([
                 'proposal_id' => $proposal->id, 'proposal_version_id' => $version, 'recipient_id' => $recipient->id,
                 'name' => $signature['name'], 'email' => $recipient->email, 'method' => $signature['method'],
-                'drawing' => $signature['drawing'] ?? null, 'consent' => self::CONSENT,
-                'selections' => $calculated['selection'], 'totals' => $calculated['periods'],
+                'drawing' => $signature['drawing'] ?? null, 'consent' => $consent,
+                'selections' => $calculated['selection'], 'totals' => $totals,
                 'document_hash' => $published->hash, 'evidence_hash' => DocumentHash::make($evidence),
                 'ip_address' => $signature['ip_address'], 'user_agent' => $signature['user_agent'], 'signed_at' => $signedAt,
             ]);

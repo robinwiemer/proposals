@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Asset, ProposalEvent, Setting};
+use App\Models\{Asset, Proposal, ProposalEvent, Setting};
 use App\Services\{AssetResponse, DocumentContent, DocumentRenderer, ProposalWorkflow};
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -37,11 +37,12 @@ class PublicProposalController extends Controller
             $drawing = 'data:image/png;base64,'.base64_encode($png);
         }
         $recipient = $workflow->resolve($token);
-        $workflow->accept($recipient, $data['version'], $data['selection'], [
+        $signature = $workflow->accept($recipient, $data['version'], $data['selection'], [
             'name' => trim($data['name']), 'method' => $data['method'], 'drawing' => $drawing,
             'ip_address' => (string) $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 2000),
         ]);
-        return response()->json(['redirect' => $recipient->link(), 'message' => 'Vielen Dank. Ihr Angebot wurde angenommen.']);
+        $isContract = Proposal::snapshotIsContract($signature->version->snapshot);
+        return response()->json(['redirect' => $recipient->link(), 'message' => $isContract ? 'Vielen Dank. Ihr Vertrag wurde unterzeichnet.' : 'Vielen Dank. Ihr Angebot wurde angenommen.']);
     }
     public function decline(Request $request, string $token, ProposalWorkflow $workflow)
     {

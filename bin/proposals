@@ -19,10 +19,10 @@ case "$command_name" in
         exec php /Applications/MAMP/bin/php/composer "$@"
         ;;
     dev)
-        commands=("php artisan queue:work --sleep=1 --tries=3 --timeout=60" "php artisan schedule:work")
-        names="queue,scheduler"
-        if [[ "${1:-}" == "--assets" ]]; then commands+=("npm run dev"); names="$names,vite"; fi
-        exec node node_modules/concurrently/dist/bin/concurrently.js --kill-others --names "$names" "${commands[@]}"
+        if [[ "${1:-}" == "--assets" ]]; then
+            exec node node_modules/concurrently/dist/bin/concurrently.js --kill-others --names "scheduler,vite" "php artisan schedule:work" "npm run dev"
+        fi
+        exec php artisan schedule:work
         ;;
     check)
         php artisan test --compact
@@ -36,7 +36,7 @@ proposals – lokale Entwicklung
   bin/proposals artisan …       Laravel-Befehle (mit MAMP PHP, falls vorhanden)
   bin/proposals npm …           npm mit der lokalen Node-Laufzeit
   bin/proposals composer …      Composer
-  bin/proposals dev             Versandwarteschlange und Scheduler
+  bin/proposals dev             Laravel-Scheduler
   bin/proposals dev --assets    Zusätzlich Vite mit automatischem Neuladen
   bin/proposals check           PHP-Tests, JavaScript-DOM-Prüfung, Asset-Build
 

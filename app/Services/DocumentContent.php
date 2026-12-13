@@ -185,12 +185,30 @@ class DocumentContent
         return ($red * 299 + $green * 587 + $blue * 114) / 1000 >= 150 ? '#222222' : '#ffffff';
     }
 
-    public static function blank(string $title = '{{angebot}}'): array
+    public static function withoutPricing(array $content): array
     {
-        return ['cover' => ['title' => $title, 'subtitle' => 'Ein Vorschlag für {{kunde}}', 'color' => '#183f3b', 'asset_id' => null], 'sections' => [
-            ['id' => (string) Str::uuid(), 'title' => 'Einleitung', 'blocks' => [['id' => (string) Str::uuid(), 'type' => 'text', 'html' => '<h2>Gemeinsam etwas bewegen.</h2><p>Hallo {{kontakt}},</p><p>vielen Dank für Ihr Vertrauen. Wir freuen uns, Ihnen unseren Vorschlag vorstellen zu dürfen.</p>']]],
+        $sections = [];
+        foreach ($content['sections'] as $section) {
+            $blocks = array_values(array_filter($section['blocks'], fn ($block) => $block['type'] !== 'pricing'));
+            if ($blocks !== [] || $section['blocks'] === []) {
+                $sections[] = [...$section, 'blocks' => $blocks];
+            }
+        }
+        $content['sections'] = $sections ?: [[...$content['sections'][0], 'blocks' => []]];
+
+        return $content;
+    }
+
+    public static function blank(string $title = '{{angebot}}', bool $contract = false): array
+    {
+        $intro = $contract ? 'bitte lesen Sie den Vertrag und die vereinbarten Bedingungen.' : 'vielen Dank für Ihr Vertrauen. Wir freuen uns, Ihnen unseren Vorschlag vorstellen zu dürfen.';
+        $signature = $contract ? 'Bitte bestätigen Sie den Vertrag mit Ihrer Unterschrift.' : 'Prüfen Sie die Leistungen und bestätigen Sie das Angebot mit Ihrer Unterschrift.';
+        $content = ['cover' => ['title' => $title, 'subtitle' => $contract ? 'Ein Vertrag mit {{kunde}}' : 'Ein Vorschlag für {{kunde}}', 'color' => '#183f3b', 'asset_id' => null], 'sections' => [
+            ['id' => (string) Str::uuid(), 'title' => 'Einleitung', 'blocks' => [['id' => (string) Str::uuid(), 'type' => 'text', 'html' => '<h2>Gemeinsam etwas bewegen.</h2><p>Hallo {{kontakt}},</p><p>'.$intro.'</p>']]],
             ['id' => (string) Str::uuid(), 'title' => 'Ihre Investition', 'blocks' => [['id' => (string) Str::uuid(), 'type' => 'pricing', 'title' => 'Leistungsübersicht', 'required_choice' => false, 'items' => []]]],
-            ['id' => (string) Str::uuid(), 'title' => 'Nächste Schritte', 'blocks' => [['id' => (string) Str::uuid(), 'type' => 'signature', 'title' => 'Lassen Sie uns starten.', 'html' => '<p>Prüfen Sie die Leistungen und bestätigen Sie das Angebot mit Ihrer Unterschrift.</p>']]],
+            ['id' => (string) Str::uuid(), 'title' => 'Nächste Schritte', 'blocks' => [['id' => (string) Str::uuid(), 'type' => 'signature', 'title' => 'Lassen Sie uns starten.', 'html' => '<p>'.$signature.'</p>']]],
         ]];
+
+        return $contract ? self::withoutPricing($content) : $content;
     }
 }

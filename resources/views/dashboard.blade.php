@@ -8,7 +8,7 @@
 </div>
 <div class="stats-grid">
     <div class="card stat"><div class="stat-label">Offene Angebote<i data-lucide="file-clock"></i></div><div class="stat-number">{{ $stats['open'] }}</div><div class="stat-foot">Veröffentlicht und noch gültig</div></div>
-    <div class="card stat"><div class="stat-label">Offenes Volumen<i data-lucide="wallet"></i></div><div class="stat-number">{{ \App\Services\Pricing::format($stats['pipeline']) }}</div><div class="stat-foot">Einmalige Bruttobeträge · EUR</div></div>
+    <div class="card stat"><div class="stat-label">Offenes Volumen<i data-lucide="wallet"></i></div><div class="stat-number">{{ \App\Services\Pricing::format($stats['pipeline']) }}</div><div class="stat-foot">Einmalige Werte · EUR</div></div>
     <div class="card stat"><div class="stat-label">Gewonnene Angebote<i data-lucide="circle-check"></i></div><div class="stat-number">{{ $stats['accepted'] }}</div><div class="stat-foot"><span class="tag">{{ \App\Services\Pricing::format($stats['won']) }}</span>einmalig · EUR</div></div>
     <div class="card stat"><div class="stat-label">Abschlussquote<i data-lucide="trending-up"></i></div><div class="stat-number">{{ $stats['rate'] }}<span style="font-size:19px;color:#9da9a1"> %</span></div><div class="stat-foot">Anteil angenommener Abschlüsse</div></div>
 </div>

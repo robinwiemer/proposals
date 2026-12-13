@@ -107,7 +107,7 @@ class ProposalDeletionTest extends TestCase
                 'name' => 'Alex Beispiel', 'method' => 'typed',
             ])->assertNotFound();
             Mail::shouldReceive('send')->never();
-            (new SendProposal($delivery->id))->handle($workflow);
+            (new SendProposal($delivery->id))->handle();
         }
     }
 
